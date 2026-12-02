@@ -1,0 +1,7 @@
+"""Entry point. `flask run --debug` finds this file automatically."""
+from hr_app import create_app
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(debug=True)

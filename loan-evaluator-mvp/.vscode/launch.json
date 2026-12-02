@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Flask: loan evaluator",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "flask",
+      "args": ["run", "--debug", "--no-debugger", "--no-reload"],
+      "env": { "FLASK_APP": "wsgi.py" },
+      "jinja": true,
+      "justMyCode": true
+    }
+  ]
+}

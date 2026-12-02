@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% macro field(name, label, col, kind="text") -%}
+<div class="{{ col }}">
+  <label class="form-label" for="f-{{ name }}">{{ label }}</label>
+  {%- if kind == "money" %}
+  <input class="form-control le-input le-num" id="f-{{ name }}" name="{{ name }}" data-field="{{ name }}"
+         type="number" step="0.01" inputmode="decimal" aria-describedby="h-{{ name }}">
+  {%- elif kind == "date" %}
+  <input class="form-control le-input" id="f-{{ name }}" name="{{ name }}" data-field="{{ name }}"
+         type="date" aria-describedby="h-{{ name }}">
+  {%- else %}
+  <input class="form-control le-input" id="f-{{ name }}" name="{{ name }}" data-field="{{ name }}"
+         type="text" aria-describedby="h-{{ name }}">
+  {%- endif %}
+  <div class="le-hint" id="h-{{ name }}"></div>
+</div>
+{%- endmacro %}
+
+{% macro select(name, label, col, options) -%}
+<div class="{{ col }}">
+  <label class="form-label" for="f-{{ name }}">{{ label }}</label>
+  <select class="form-select le-input" id="f-{{ name }}" name="{{ name }}" data-field="{{ name }}"
+          aria-describedby="h-{{ name }}">
+    <option value="">—</option>
+    {%- for value, text in options %}
+    <option value="{{ value }}">{{ text }}</option>
+    {%- endfor %}
+  </select>
+  <div class="le-hint" id="h-{{ name }}"></div>
+</div>
+{%- endmacro %}
+
+{% block title %}Read a salary card{% endblock %}
+
+{% block head %}
+{{ super() }}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<link rel="stylesheet" href="{{ url_for('loan_evaluator.static', filename='loan_evaluator/loan_evaluator.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="le-app" id="le-app"
+     data-extract-url="{{ url_for('loan_evaluator.extract') }}"
+     data-preview-url="{{ url_for('loan_evaluator.preview') if debug_preview else '' }}"
+     data-max-mb="{{ max_upload_mb }}">
+
+  <header class="le-intro">
+    <h1 class="le-title">Read a salary card</h1>
+    <p class="le-lede">Upload one employee's payslip in any layout. The details below fill in for you to check and correct.</p>
+  </header>
+
+  <div class="row g-4 g-xl-5">
+    <aside class="col-lg-4">
+      <div class="le-panel le-sticky">
+        <form id="le-upload" novalidate>
+          <label class="le-drop" id="le-drop" for="le-file">
+            <span class="le-drop-title">Drop a salary card here</span>
+            <span class="le-drop-sub">or click to choose a file</span>
+            <span class="le-drop-meta">Excel, CSV or PDF up to {{ max_upload_mb }} MB. Scanned PDFs work too.</span>
+          </label>
+          <input class="visually-hidden" type="file" id="le-file" name="file" accept=".xlsx,.xls,.csv,.pdf">
+          <p class="le-file" id="le-file-info" hidden></p>
+          <div class="d-flex gap-2 mt-3">
+            <button class="btn le-btn-primary flex-grow-1" type="submit" id="le-extract" disabled>Extract</button>
+            <button class="btn le-btn-quiet" type="button" id="le-reset">Clear</button>
+          </div>
+          <p class="le-status" id="le-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <div class="le-review" id="le-review" hidden>
+          <div class="le-stat"><strong id="le-count-filled">0</strong><span>filled in</span></div>
+          <div class="le-stat is-review"><strong id="le-count-review">0</strong><span>to check</span></div>
+          <div class="le-stat"><strong id="le-count-missing">0</strong><span>not found</span></div>
+          <p class="le-meta" id="le-meta"></p>
+        </div>
+
+        {% if debug_preview %}
+        <details class="le-debug" id="le-debug">
+          <summary>What the AI sees</summary>
+          <pre id="le-preview-text">Choose a file to see its normalized text.</pre>
+        </details>
+        {% endif %}
+      </div>
+    </aside>
+
+    <section class="col-lg-8" aria-label="Salary card details">
+      <div class="le-alerts" id="le-alerts" aria-live="polite"></div>
+
+      <form id="le-form" class="le-form" autocomplete="off" novalidate>
+        <fieldset class="le-section">
+          <legend>Employee</legend>
+          <div class="row g-3">
+            {{ field("employee_number", "Employee number", "col-sm-4") }}
+            {{ field("employee_name", "Employee name", "col-sm-8") }}
+            {{ field("job_grade", "Job grade", "col-sm-3") }}
+            {{ field("position", "Position", "col-sm-5") }}
+            {{ field("department", "Department", "col-sm-4") }}
+            {{ field("pay_period_start", "Pay period start", "col-sm-4", "date") }}
+            {{ field("pay_period_end", "Pay period end", "col-sm-4", "date") }}
+            {{ select("pay_frequency", "Pay frequency", "col-sm-4",
+                      [("monthly", "Monthly"), ("semi_monthly", "Semi-monthly"), ("weekly", "Weekly"), ("unknown", "Unknown")]) }}
+          </div>
+        </fieldset>
+
+        <fieldset class="le-section">
+          <legend>Salary</legend>
+          <div class="row g-3">
+            {{ field("basic_salary", "Basic salary", "col-sm-6", "money") }}
+            {{ select("basic_salary_basis", "Basic salary is", "col-sm-6",
+                      [("monthly", "Monthly rate"), ("per_cutoff", "Per cutoff"), ("daily_rate", "Daily rate")]) }}
+            {{ field("gross_pay", "Gross pay", "col-sm-4", "money") }}
+            {{ field("total_deductions", "Total deductions", "col-sm-4", "money") }}
+            {{ field("net_pay", "Net pay", "col-sm-4", "money") }}
+          </div>
+          <p class="le-totals is-skipped" id="le-totals">The totals check runs when gross pay, total deductions and net pay are filled in.</p>
+        </fieldset>
+
+        <fieldset class="le-section">
+          <legend>Existing loans</legend>
+          <div class="table-responsive">
+            <table class="table le-table align-middle mb-0">
+              <thead>
+                <tr><th scope="col">Loan</th><th scope="col">Has loan</th><th scope="col">Deducted this period</th>
+                    <th scope="col">Balance</th></tr>
+              </thead>
+              <tbody>
+                {% for key, label in [("sss", "SSS Loan"), ("pagibig", "Pag-IBIG Loan"),
+                                      ("company", "Company Loan / Cash Advance"), ("other", "Other loan (unclassified)")] %}
+                <tr data-loan="{{ key }}">
+                  <th scope="row">{{ label }}<div class="le-src" data-role="source"></div></th>
+                  <td>
+                    <select class="form-select form-select-sm le-input" data-role="has" aria-label="{{ label }}: has loan">
+                      <option value="">—</option><option value="yes">Yes</option><option value="no">No</option>
+                    </select>
+                  </td>
+                  <td><input class="form-control form-control-sm le-input le-num" data-role="amount" type="number"
+                             step="0.01" inputmode="decimal" aria-label="{{ label }}: deducted this period"></td>
+                  <td><input class="form-control form-control-sm le-input le-num" data-role="balance" type="number"
+                             step="0.01" inputmode="decimal" aria-label="{{ label }}: balance"></td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </fieldset>
+
+        <fieldset class="le-section">
+          <legend>Taxes and contributions</legend>
+          <div class="row g-3">
+            {% for key, label in [("withholding_tax", "Withholding tax"), ("sss", "SSS"),
+                                  ("philhealth", "PhilHealth"), ("pagibig", "Pag-IBIG")] %}
+            <div class="col-6 col-md-3">
+              <label class="form-label" for="c-{{ key }}">{{ label }}</label>
+              <input class="form-control le-input le-num" id="c-{{ key }}" data-contribution="{{ key }}" type="number"
+                     step="0.01" inputmode="decimal" aria-describedby="hc-{{ key }}">
+              <div class="le-hint" id="hc-{{ key }}"></div>
+            </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <fieldset class="le-section">
+          <legend>Other deductions</legend>
+          <div class="table-responsive">
+            <table class="table le-table align-middle mb-2">
+              <thead>
+                <tr><th scope="col">Label on the payslip</th><th scope="col">Category</th>
+                    <th scope="col">Amount</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr>
+              </thead>
+              <tbody id="le-other-body">
+                <tr class="le-empty-row"><td colspan="4">No other deductions.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <button class="btn btn-sm le-btn-quiet" type="button" id="le-add-other">Add a deduction</button>
+        </fieldset>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('loan_evaluator.static', filename='loan_evaluator/loan_evaluator.js') }}" defer></script>
+{% endblock %}

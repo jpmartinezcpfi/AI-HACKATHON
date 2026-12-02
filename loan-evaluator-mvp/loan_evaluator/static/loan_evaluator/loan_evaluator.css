@@ -1,0 +1,223 @@
+/* Scoped to .le-app so it can live inside the host HR app without touching its styles.
+   Motif: payroll paper. Ballpoint-ink text, greenbar ledger paper for the drop zone and tables,
+   and a yellow highlighter on anything HR should double-check. */
+
+.le-app {
+  --le-ink: #1f2a44;
+  --le-ink-soft: #46506a;
+  --le-paper: #ffffff;
+  --le-ledger: #eaf4ee;
+  --le-ledger-line: #c9dfd1;
+  --le-green: #2f6b4f;
+  --le-green-dark: #234f3b;
+  --le-marker: 255, 222, 74;
+  --le-marker-edge: #c9a400;
+  --le-stamp: #a8251c;
+  --le-muted: #667085;
+  font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--le-ink);
+}
+
+/* ---- heading ---- */
+.le-app .le-intro { margin-bottom: 1.75rem; }
+.le-app .le-title {
+  font-size: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+  margin: 0 0 0.4rem;
+}
+.le-app .le-lede { color: var(--le-ink-soft); font-size: 1.0625rem; max-width: 58ch; margin: 0; }
+
+/* ---- upload panel ---- */
+.le-app .le-panel {
+  background: var(--le-paper);
+  border: 1px solid var(--le-ledger-line);
+  border-radius: 14px;
+  padding: 1.25rem;
+}
+@media (min-width: 992px) { .le-app .le-sticky { position: sticky; top: 1rem; } }
+
+.le-app .le-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1.75rem 1.25rem;
+  border: 2px dashed var(--le-ledger-line);
+  border-radius: 10px;
+  /* greenbar continuous-form paper */
+  background: repeating-linear-gradient(to bottom, var(--le-ledger) 0 26px, var(--le-paper) 26px 52px);
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.le-app .le-drop:hover,
+.le-app .le-drop.is-over { border-color: var(--le-green); }
+.le-app .le-drop.is-busy { opacity: 0.55; pointer-events: none; }
+.le-app .le-drop-title { font-size: 1.125rem; font-weight: 700; }
+.le-app .le-drop-sub { color: var(--le-ink-soft); }
+.le-app .le-drop-meta { color: var(--le-muted); font-size: 0.8125rem; margin-top: 0.5rem; }
+/* the real file input is visually hidden after the label; show its keyboard focus on the drop zone */
+.le-app .le-drop:has(+ #le-file:focus-visible) { outline: 3px solid var(--le-ink); outline-offset: 2px; }
+
+.le-app .le-file {
+  margin: 0.75rem 0 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.le-app .le-file span { color: var(--le-muted); }
+
+.le-app .le-btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--le-green);
+  --bs-btn-border-color: var(--le-green);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--le-green-dark);
+  --bs-btn-hover-border-color: var(--le-green-dark);
+  --bs-btn-active-bg: var(--le-green-dark);
+  --bs-btn-active-color: #fff;
+  --bs-btn-disabled-bg: #9db5a8;
+  --bs-btn-disabled-border-color: #9db5a8;
+  --bs-btn-disabled-color: #fff;
+  font-weight: 700;
+}
+.le-app .le-btn-quiet {
+  --bs-btn-color: var(--le-ink);
+  --bs-btn-border-color: var(--le-ledger-line);
+  --bs-btn-hover-bg: var(--le-ledger);
+  --bs-btn-hover-border-color: var(--le-ledger-line);
+  --bs-btn-hover-color: var(--le-ink);
+}
+.le-app .le-status { min-height: 1.5rem; margin: 0.75rem 0 0; color: var(--le-ink-soft); font-size: 0.9375rem; }
+
+/* ---- review counts ---- */
+.le-app .le-review {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--le-ledger-line);
+}
+.le-app .le-review[hidden] { display: none; }
+.le-app .le-stat strong { display: inline-block; font-size: 1.75rem; line-height: 1.1; padding: 0 0.15em; }
+.le-app .le-stat span { display: block; color: var(--le-muted); font-size: 0.8125rem; }
+.le-app .le-stat.is-review strong {
+  background: linear-gradient(100deg, rgba(var(--le-marker), 0) 1%, rgba(var(--le-marker), 0.9) 4%,
+                                      rgba(var(--le-marker), 0.75) 96%, rgba(var(--le-marker), 0) 99%);
+}
+.le-app .le-meta { grid-column: 1 / -1; margin: 0.25rem 0 0; color: var(--le-muted); font-size: 0.8125rem; }
+
+.le-app .le-debug { margin-top: 1rem; font-size: 0.8125rem; }
+.le-app .le-debug summary { cursor: pointer; color: var(--le-ink-soft); }
+.le-app .le-debug pre {
+  max-height: 22rem;
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  background: #f6f8f7;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* ---- form ---- */
+.le-app .le-section {
+  border: 0;
+  border-top: 1px solid var(--le-ledger-line);
+  margin: 0 0 1.75rem;
+  padding: 1.25rem 0 0;
+}
+.le-app .le-section:first-child { border-top: 0; padding-top: 0; }
+.le-app .le-section legend {
+  float: none;
+  width: auto;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  margin-bottom: 0.9rem;
+}
+.le-app .form-label { font-size: 0.875rem; color: var(--le-ink-soft); margin-bottom: 0.3rem; }
+.le-app .form-control,
+.le-app .form-select { color: var(--le-ink); border-color: #cdd5d1; }
+.le-app .form-control:focus,
+.le-app .form-select:focus {
+  border-color: var(--le-ink);
+  box-shadow: 0 0 0 0.2rem rgba(31, 42, 68, 0.2);
+}
+.le-app .le-num { font-variant-numeric: tabular-nums; }
+
+.le-app .le-hint { min-height: 1.15rem; margin-top: 0.2rem; font-size: 0.8125rem; color: var(--le-muted); }
+.le-app .le-hint.is-review { color: #7a5d00; }
+
+/* fields to double-check: a highlighter stroke, not an error color */
+.le-app .le-input.le-low {
+  border-color: var(--le-marker-edge);
+  background-image: linear-gradient(100deg, rgba(var(--le-marker), 0) 0.5%, rgba(var(--le-marker), 0.85) 2%,
+                                             rgba(var(--le-marker), 0.6) 97%, rgba(var(--le-marker), 0) 99.5%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+.le-app select.le-input.le-low {
+  background-image: var(--bs-form-select-bg-img),
+                    linear-gradient(100deg, rgba(var(--le-marker), 0) 0.5%, rgba(var(--le-marker), 0.85) 2%,
+                                            rgba(var(--le-marker), 0.6) 97%, rgba(var(--le-marker), 0) 99.5%);
+  background-position: right 0.75rem center, 0 0;
+  background-size: 16px 12px, 100% 100%;
+}
+.le-app .le-input.le-low.le-swipe { animation: le-swipe 0.55s ease-out both; }
+.le-app select.le-input.le-low.le-swipe { animation-name: le-swipe-select; }
+@keyframes le-swipe { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+@keyframes le-swipe-select { from { background-size: 16px 12px, 0% 100%; } to { background-size: 16px 12px, 100% 100%; } }
+
+.le-app .le-input.le-missing { border-style: dashed; background-color: #fbfbfa; }
+.le-app .le-input.le-missing::placeholder { font-style: italic; color: var(--le-muted); }
+.le-app .le-input.le-missing ~ .le-hint { font-style: italic; }
+.le-app .le-input.le-edited { box-shadow: inset 3px 0 0 var(--le-ink); }
+.le-app .le-input.le-edited:focus { box-shadow: inset 3px 0 0 var(--le-ink), 0 0 0 0.2rem rgba(31, 42, 68, 0.2); }
+
+/* totals line under the salary fields */
+.le-app .le-totals { margin: 0.9rem 0 0; padding: 0.6rem 0.85rem; border-radius: 8px; font-size: 0.9375rem; }
+.le-app .le-totals.is-ok { background: var(--le-ledger); color: var(--le-green-dark); }
+.le-app .le-totals.is-bad { background: #fbeceb; color: var(--le-stamp); font-weight: 700; }
+.le-app .le-totals.is-skipped { background: #f5f6f7; color: var(--le-muted); }
+
+/* tables on ledger paper */
+.le-app .le-table { --bs-table-bg: transparent; font-size: 0.9375rem; }
+.le-app .le-table thead th {
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--le-muted);
+  border-bottom-color: var(--le-ledger-line);
+  white-space: nowrap;
+}
+.le-app .le-table > tbody > tr:nth-child(odd) > * { --bs-table-bg: var(--le-ledger); }
+.le-app .le-table th[scope="row"] { font-weight: 700; min-width: 11rem; }
+.le-app .le-table .form-control,
+.le-app .le-table .form-select { min-width: 6.5rem; }
+.le-app .le-src { margin-top: 0.15rem; font-size: 0.8125rem; font-weight: 400; color: var(--le-muted); }
+.le-app .le-src.is-review { color: #7a5d00; }
+.le-app .le-empty-row td { color: var(--le-muted); }
+.le-app .le-remove { --bs-btn-color: var(--le-muted); --bs-btn-hover-color: var(--le-stamp); }
+
+/* messages */
+.le-app .le-alerts:empty { display: none; }
+.le-app .le-alerts { margin-bottom: 1.25rem; }
+.le-app .le-alert { border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 0.6rem; font-size: 0.9375rem; }
+.le-app .le-alert strong { display: block; }
+.le-app .le-alert.is-error { background: #fbeceb; color: var(--le-stamp); border: 1px solid #efc3bf; }
+.le-app .le-alert.is-reject { background: #fff; color: var(--le-stamp); border: 2px solid var(--le-stamp); }
+.le-app .le-alert.is-reject strong { font-size: 1.125rem; }
+.le-app .le-alert.is-warning { background: #fff8db; color: #5c4600; border: 1px solid #f0dc8a; }
+.le-app .le-alert.is-note { background: #f3f5f8; color: var(--le-ink-soft); border: 1px solid #e2e6ec; }
+
+/* evidence tooltips (Bootstrap appends them to <body>, outside .le-app) */
+.tooltip.le-tooltip .tooltip-inner {
+  max-width: 340px;
+  text-align: left;
+  white-space: pre-line;
+  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+  background: #1f2a44;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .le-app .le-input.le-low.le-swipe { animation: none; }
+  .le-app .le-drop { transition: none; }
+}

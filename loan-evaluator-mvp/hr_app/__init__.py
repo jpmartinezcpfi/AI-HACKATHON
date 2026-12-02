@@ -1,0 +1,26 @@
+"""Thin demo host standing in for the real HR app. It only wires config, logging and the blueprint."""
+import logging
+
+from flask import Flask, redirect, url_for
+
+from .config import Config
+
+
+def create_app(config_object: type = Config) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(config_object)
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+
+    from loan_evaluator import loan_evaluator_bp
+
+    app.register_blueprint(loan_evaluator_bp)
+
+    @app.get("/")
+    def home():
+        return redirect(url_for("loan_evaluator.index"))
+
+    return app
