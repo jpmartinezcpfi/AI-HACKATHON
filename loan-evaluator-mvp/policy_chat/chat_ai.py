@@ -1,0 +1,197 @@
+"""Chat with the configured AI provider (Gemini or Claude). One call per question; nothing is stored.
+
+Uses the same .env settings as the salary card reader (AI_PROVIDER, GEMINI_API_KEY, GEMINI_MODEL,
+ANTHROPIC_API_KEY, AI_MODEL), plus CHAT_TIMEOUT_SECONDS. Unlike the card reader there is no fallback
+model and no waiting out rate limits: a lighter model is more likely to mix up the two loans, and a chat
+shouldn't hang. Logs record provider, model, timing and token counts only, never message text.
+"""
+import logging
+import os
+import re
+import time
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Any, Literal, Mapping
+
+import anthropic
+import httpx2
+from flask import Flask
+from google import genai
+from google.genai import errors as genai_errors
+from google.genai import types
+
+from .errors import ChatConfigError, ChatServiceError
+
+log = logging.getLogger("policy_chat")
+
+CHAT_EXTENSION_KEY = "policy_chat.client"
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5"
+DEFAULT_TIMEOUT_SECONDS = 30.0
+MAX_OUTPUT_TOKENS = 1024
+TEMPERATURE = 0.2
+
+RATE_LIMITED = "Tuni is answering a lot of questions right now. Try again in a minute."
+TIMED_OUT = "Tuni took too long to answer. Try again."
+UNREACHABLE = "Tuni can't reach the AI service. Check the internet connection and try again."
+BUSY = "Tuni is having trouble right now. Try again in a moment."
+KEY_REJECTED = "The AI key was rejected. Check the key in .env and restart the app."
+NO_ANSWER = "Tuni couldn't come up with an answer. Try asking another way."
+
+
+@dataclass(frozen=True)
+class ChatTurn:
+    role: Literal["user", "assistant"]
+    text: str
+
+
+class ChatClient(ABC):
+    provider: str = "unknown"
+    model: str = "unknown"
+
+    @abstractmethod
+    def reply(self, system: str, history: list[ChatTurn], message: str) -> str:
+        raise NotImplementedError
+
+
+def _model_not_found(model: str) -> ChatConfigError:
+    return ChatConfigError(f"Model '{model}' wasn't found. Check GEMINI_MODEL or AI_MODEL in .env.")
+
+
+def _no_answer() -> ChatServiceError:
+    return ChatServiceError(NO_ANSWER, code="no_answer", http_status=502)
+
+
+class GeminiChatClient(ChatClient):
+    provider = "gemini"
+
+    def __init__(self, *, api_key: str, model: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+                 client: Any = None):
+        if client is None and not api_key:
+            raise ChatConfigError("GEMINI_API_KEY is not set. Add it to your .env file and restart the app.")
+        self.model = model
+        self.timeout_seconds = timeout_seconds
+        self.client = client or genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=int(timeout_seconds * 1000),  # milliseconds
+                retry_options=types.HttpRetryOptions(attempts=2, http_status_codes=[500, 502, 503, 504]),
+            ),
+        )
+
+    def reply(self, system: str, history: list[ChatTurn], message: str) -> str:
+        contents = [
+            types.Content(role="model" if turn.role == "assistant" else "user", parts=[types.Part(text=turn.text)])
+            for turn in history
+        ]
+        contents.append(types.Content(role="user", parts=[types.Part(text=message)]))
+        config = types.GenerateContentConfig(
+            system_instruction=system, temperature=TEMPERATURE, max_output_tokens=MAX_OUTPUT_TOKENS,
+        )
+        started = time.monotonic()
+        try:
+            response = self.client.models.generate_content(model=self.model, contents=contents, config=config)
+        except genai_errors.APIError as exc:
+            raise self._translate(exc) from exc
+        except httpx2.TimeoutException as exc:
+            raise ChatServiceError(TIMED_OUT, code="ai_timeout") from exc
+        except httpx2.TransportError as exc:
+            raise ChatServiceError(UNREACHABLE, code="ai_unreachable") from exc
+        usage = getattr(response, "usage_metadata", None)
+        log.info("Tuni reply: provider=gemini model=%s elapsed_ms=%d tokens_in=%s tokens_out=%s", self.model,
+                 (time.monotonic() - started) * 1000, getattr(usage, "prompt_token_count", None),
+                 getattr(usage, "candidates_token_count", None))
+        try:
+            text = (response.text or "").strip()
+        except ValueError:  # blocked or empty candidates
+            text = ""
+        if not text:
+            raise _no_answer()
+        return text
+
+    def _translate(self, exc: genai_errors.APIError) -> Exception:
+        code = exc.code or 0
+        message = str(getattr(exc, "message", "") or "")
+        log.warning("Gemini API error %s (%s)", code, getattr(exc, "status", ""))
+        if code in (400, 401) and re.search(r"API key", message, re.IGNORECASE):
+            return ChatConfigError(KEY_REJECTED)
+        if code == 403:
+            return ChatConfigError(KEY_REJECTED)
+        if code == 404:
+            return _model_not_found(self.model)
+        if code == 429:
+            return ChatServiceError(RATE_LIMITED, code="rate_limited")
+        return ChatServiceError(BUSY, code="ai_busy")
+
+
+class ClaudeChatClient(ChatClient):
+    provider = "claude"
+
+    def __init__(self, *, api_key: str, model: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+                 client: Any = None):
+        if client is None and not api_key:
+            raise ChatConfigError("ANTHROPIC_API_KEY is not set. Add it to your .env file and restart the app.")
+        self.model = model
+        self.timeout_seconds = timeout_seconds
+        self.client = client or anthropic.Anthropic(api_key=api_key, timeout=timeout_seconds, max_retries=1)
+
+    def reply(self, system: str, history: list[ChatTurn], message: str) -> str:
+        messages = [{"role": turn.role, "content": turn.text} for turn in history]
+        messages.append({"role": "user", "content": message})
+        started = time.monotonic()
+        try:
+            response = self.client.messages.create(
+                model=self.model,
+                max_tokens=MAX_OUTPUT_TOKENS,
+                temperature=TEMPERATURE,
+                system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+                messages=messages,
+            )
+        except anthropic.AuthenticationError as exc:
+            raise ChatConfigError(KEY_REJECTED) from exc
+        except anthropic.NotFoundError as exc:
+            raise _model_not_found(self.model) from exc
+        except anthropic.RateLimitError as exc:
+            raise ChatServiceError(RATE_LIMITED, code="rate_limited") from exc
+        except anthropic.APITimeoutError as exc:
+            raise ChatServiceError(TIMED_OUT, code="ai_timeout") from exc
+        except anthropic.APIConnectionError as exc:
+            raise ChatServiceError(UNREACHABLE, code="ai_unreachable") from exc
+        except anthropic.APIError as exc:
+            log.warning("Anthropic API error %s", getattr(exc, "status_code", ""))
+            raise ChatServiceError(BUSY, code="ai_busy") from exc
+        usage = getattr(response, "usage", None)
+        log.info("Tuni reply: provider=claude model=%s elapsed_ms=%d tokens_in=%s tokens_out=%s", self.model,
+                 (time.monotonic() - started) * 1000, getattr(usage, "input_tokens", None),
+                 getattr(usage, "output_tokens", None))
+        text = "".join(block.text for block in response.content if getattr(block, "type", "") == "text").strip()
+        if not text:
+            raise _no_answer()
+        return text
+
+
+def build_chat_client(settings: Mapping[str, Any]) -> ChatClient:
+    provider = str(settings.get("AI_PROVIDER") or "gemini").strip().lower()
+    timeout = float(settings.get("CHAT_TIMEOUT_SECONDS") or DEFAULT_TIMEOUT_SECONDS)
+    if provider == "gemini":
+        return GeminiChatClient(
+            api_key=settings.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY", ""),
+            model=settings.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL,
+            timeout_seconds=timeout,
+        )
+    if provider == "claude":
+        return ClaudeChatClient(
+            api_key=settings.get("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_API_KEY", ""),
+            model=settings.get("AI_MODEL") or DEFAULT_CLAUDE_MODEL,
+            timeout_seconds=timeout,
+        )
+    raise ChatConfigError(f"Unknown AI_PROVIDER '{provider}' in .env. Use gemini or claude.")
+
+
+def chat_client_for_app(app: Flask) -> ChatClient:
+    """One client (and connection pool) per app. Tests can pre-set app.extensions[CHAT_EXTENSION_KEY]."""
+    client = app.extensions.get(CHAT_EXTENSION_KEY)
+    if client is None:
+        client = build_chat_client(app.config)
+        app.extensions[CHAT_EXTENSION_KEY] = client
+    return client

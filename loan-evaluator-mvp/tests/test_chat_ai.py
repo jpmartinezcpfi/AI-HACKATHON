@@ -1,0 +1,125 @@
+from types import SimpleNamespace
+
+import anthropic
+import httpx2
+import pytest
+from google.genai import errors as genai_errors
+
+from policy_chat.chat_ai import (
+    ChatTurn,
+    ClaudeChatClient,
+    GeminiChatClient,
+    build_chat_client,
+)
+from policy_chat.errors import ChatConfigError, ChatServiceError
+
+HISTORY = [ChatTurn("user", "a"), ChatTurn("assistant", "b")]
+RATE_LIMIT_MESSAGE = "Tuni is answering a lot of questions right now. Try again in a minute."
+
+
+class FakeGeminiModels:
+    def __init__(self, text=" answer \n", error=None):
+        self.text, self.error, self.calls = text, error, []
+
+    def generate_content(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.error:
+            raise self.error
+        return SimpleNamespace(text=self.text, usage_metadata=None)
+
+
+class FakeClaudeMessages:
+    def __init__(self, text=" answer \n", error=None):
+        self.text, self.error, self.calls = text, error, []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.error:
+            raise self.error
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=self.text)], usage=None)
+
+
+def gemini(**kw):
+    models = FakeGeminiModels(**kw)
+    return GeminiChatClient(api_key="", model="m", client=SimpleNamespace(models=models)), models
+
+
+def claude(**kw):
+    messages = FakeClaudeMessages(**kw)
+    return ClaudeChatClient(api_key="", model="m", client=SimpleNamespace(messages=messages)), messages
+
+
+def anthropic_error(cls, status):
+    response = httpx2.Response(status, request=httpx2.Request("POST", "https://example.test"))
+    return cls(message="x", response=response, body=None)
+
+
+def test_gemini_sends_system_history_and_message():
+    client, models = gemini()
+    assert client.reply("SYS", HISTORY, "c") == "answer"
+    call = models.calls[0]
+    assert call["config"].system_instruction == "SYS"
+    assert call["config"].temperature == 0.2
+    contents = call["contents"]
+    assert [c.role for c in contents] == ["user", "model", "user"]
+    assert contents[-1].parts[0].text == "c"
+
+
+def test_claude_sends_system_history_and_message():
+    client, messages = claude()
+    assert client.reply("SYS", HISTORY, "c") == "answer"
+    call = messages.calls[0]
+    assert call["system"][0]["text"] == "SYS"
+    assert call["temperature"] == 0.2
+    assert [m["role"] for m in call["messages"]] == ["user", "assistant", "user"]
+    assert call["messages"][-1]["content"] == "c"
+
+
+def test_gemini_rate_limit_maps_to_friendly_error():
+    client, _ = gemini(error=genai_errors.APIError(429, {"error": {"message": "quota", "status": "RESOURCE_EXHAUSTED"}}))
+    with pytest.raises(ChatServiceError) as info:
+        client.reply("SYS", [], "c")
+    assert info.value.code == "rate_limited" and info.value.message == RATE_LIMIT_MESSAGE
+
+
+def test_claude_rate_limit_maps_to_friendly_error():
+    client, _ = claude(error=anthropic_error(anthropic.RateLimitError, 429))
+    with pytest.raises(ChatServiceError) as info:
+        client.reply("SYS", [], "c")
+    assert info.value.code == "rate_limited" and info.value.message == RATE_LIMIT_MESSAGE
+
+
+def test_claude_timeout_maps_to_friendly_error():
+    client, _ = claude(error=anthropic.APITimeoutError(request=httpx2.Request("POST", "https://example.test")))
+    with pytest.raises(ChatServiceError) as info:
+        client.reply("SYS", [], "c")
+    assert info.value.code == "ai_timeout"
+
+
+def test_empty_reply_raises_no_answer():
+    client, _ = gemini(text="")
+    with pytest.raises(ChatServiceError) as info:
+        client.reply("SYS", [], "c")
+    assert info.value.code == "no_answer" and info.value.http_status == 502
+
+
+def test_missing_key_raises_config_error():
+    with pytest.raises(ChatConfigError, match="GEMINI_API_KEY"):
+        GeminiChatClient(api_key="", model="m")
+    with pytest.raises(ChatConfigError, match="ANTHROPIC_API_KEY"):
+        ClaudeChatClient(api_key="", model="m")
+
+
+def test_build_chat_client_picks_provider():
+    client = build_chat_client({"AI_PROVIDER": "claude", "ANTHROPIC_API_KEY": "k", "CHAT_TIMEOUT_SECONDS": 12})
+    assert isinstance(client, ClaudeChatClient)
+    assert client.model == "claude-sonnet-5-5"
+    assert client.timeout_seconds == 12
+    client = build_chat_client({"AI_PROVIDER": "gemini", "GEMINI_API_KEY": "k"})
+    assert isinstance(client, GeminiChatClient) and client.model == "gemini-3.8-flash"
+    assert client.timeout_seconds == 30
+
+
+def test_build_chat_client_rejects_unknown_provider():
+    with pytest.raises(ChatConfigError, match="openai"):
+        build_chat_client({"AI_PROVIDER": "openai"})
