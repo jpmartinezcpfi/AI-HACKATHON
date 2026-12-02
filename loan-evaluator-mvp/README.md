@@ -300,7 +300,8 @@ nothing passes through floating point):
 
 ## Tuni, the loan policy chatbot
 
-The tuna button in the bottom-right corner of every page opens **Tuni**, a chat assistant that
+The **Employee Portal** (<http://127.0.0.1:5000/employee-portal/>, also linked from the HR Portal
+header) has a tuna button in the bottom-right corner. It opens **Tuni**, a chat assistant that
 answers employees' questions about the company's **Salary Loan** and **Emergency Loan**: who can
 apply, the limits per job level, interest and terms, which reasons qualify for an Emergency Loan,
 which documents to submit, and who approves. It replies in English, Filipino or Taglish and tags
@@ -329,8 +330,11 @@ free tier). It prints each reply with PASS or FAIL and exits with code 1 if anyt
 .venv\Scripts\python -m pytest
 ```
 
+Tuni is for employees, so it appears only on the Employee Portal (`hr_app/templates/employee_base.html`),
+not on HR pages.
+
 **Plugging Tuni into another Flask app:** copy `policy_chat/`, then register the blueprint and add
-the widget to the base template:
+the widget to the employee portal's base template:
 
 ```python
 from policy_chat import policy_chat_bp
