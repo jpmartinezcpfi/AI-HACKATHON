@@ -1,0 +1,43 @@
+{# Tuni chat widget. Include once per page, with policy_chat.css in <head> and policy_chat.js after it. #}
+{% set tuni_avatar = url_for('policy_chat.static', filename='policy_chat/tuni.svg') %}
+<div class="tuni-root">
+  <section id="tuni-panel" class="tuni-panel" role="dialog" aria-label="Tuni chat" hidden
+           data-ask-url="{{ url_for('policy_chat.ask') }}" data-avatar="{{ tuni_avatar }}">
+    <header class="tuni-header">
+      <span class="tuni-header-avatar"><img src="{{ tuni_avatar }}" alt=""></span>
+      <span class="tuni-header-text">
+        <strong>Tuni</strong>
+        <small>Loan policy helper · HR Manual 3.17</small>
+      </span>
+      <button type="button" class="tuni-close" aria-label="Close chat">✕</button>
+    </header>
+
+    <div id="tuni-messages" class="tuni-messages" aria-live="polite">
+      <div class="tuni-row tuni-row-bot">
+        <img class="tuni-row-avatar" src="{{ tuni_avatar }}" alt="">
+        <div class="tuni-bubble tuni-bubble-bot">
+          <p>Hi! I'm Tuni 🐟 Ask me anything about the company's <strong>Salary Loan</strong> and
+            <strong>Emergency Loan</strong>.</p>
+        </div>
+      </div>
+      <div class="tuni-chips">
+        <button type="button" class="tuni-chip">How much can I borrow?</button>
+        <button type="button" class="tuni-chip">Who can apply?</button>
+        <button type="button" class="tuni-chip">What documents do I need?</button>
+      </div>
+    </div>
+
+    <p class="tuni-note">Based on the HR Manual (CPFI-HRM-OT-05). HR approves every loan. Please don't type personal details.</p>
+
+    <form id="tuni-form" class="tuni-form" autocomplete="off">
+      <label class="visually-hidden" for="tuni-input">Your question</label>
+      <input id="tuni-input" class="tuni-input" type="text" maxlength="500" placeholder="Type your question…">
+      <button id="tuni-send" class="tuni-send" type="submit" aria-label="Send">➤</button>
+    </form>
+  </section>
+
+  <button id="tuni-launcher" class="tuni-launcher" type="button" aria-label="Ask Tuni about company loans"
+          aria-controls="tuni-panel" aria-expanded="false">
+    <img src="{{ tuni_avatar }}" alt="">
+  </button>
+</div>
