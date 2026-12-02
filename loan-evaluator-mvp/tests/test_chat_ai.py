@@ -1,3 +1,4 @@
+import inspect
 from types import SimpleNamespace
 
 import anthropic
@@ -18,25 +19,31 @@ RATE_LIMIT_MESSAGE = "Tuni is answering a lot of questions right now. Try again 
 
 
 class FakeGeminiModels:
-    def __init__(self, text=" answer \n", error=None):
-        self.text, self.error, self.calls = text, error, []
+    def __init__(self, text=" answer \n", error=None, finish_reason="STOP"):
+        self.text, self.error, self.finish_reason, self.calls = text, error, finish_reason, []
 
     def generate_content(self, **kwargs):
         self.calls.append(kwargs)
         if self.error:
             raise self.error
-        return SimpleNamespace(text=self.text, usage_metadata=None)
+        return SimpleNamespace(text=self.text, usage_metadata=None,
+                               candidates=[SimpleNamespace(finish_reason=self.finish_reason)])
+
+
+REAL_CLAUDE_CREATE = inspect.signature(anthropic.Anthropic(api_key="x").messages.create)
 
 
 class FakeClaudeMessages:
-    def __init__(self, text=" answer \n", error=None):
-        self.text, self.error, self.calls = text, error, []
+    def __init__(self, text=" answer \n", error=None, stop_reason="end_turn"):
+        self.text, self.error, self.stop_reason, self.calls = text, error, stop_reason, []
 
     def create(self, **kwargs):
+        REAL_CLAUDE_CREATE.bind(**kwargs)  # fails like the real SDK on an unknown argument
         self.calls.append(kwargs)
         if self.error:
             raise self.error
-        return SimpleNamespace(content=[SimpleNamespace(type="text", text=self.text)], usage=None)
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=self.text)], usage=None,
+                               stop_reason=self.stop_reason)
 
 
 def gemini(**kw):
@@ -70,7 +77,6 @@ def test_claude_sends_system_history_and_message():
     assert client.reply("SYS", HISTORY, "c") == "answer"
     call = messages.calls[0]
     assert call["system"][0]["text"] == "SYS"
-    assert call["temperature"] == 0.2
     assert [m["role"] for m in call["messages"]] == ["user", "assistant", "user"]
     assert call["messages"][-1]["content"] == "c"
 
@@ -123,3 +129,26 @@ def test_build_chat_client_picks_provider():
 def test_build_chat_client_rejects_unknown_provider():
     with pytest.raises(ChatConfigError, match="openai"):
         build_chat_client({"AI_PROVIDER": "openai"})
+
+
+def test_gemini_cut_off_reply_is_not_shown():
+    client, _ = gemini(text="- Department Manager: PHP 7", finish_reason="MAX_TOKENS")
+    with pytest.raises(ChatServiceError) as info:
+        client.reply("SYS", [], "c")
+    assert info.value.code == "cut_off" and info.value.http_status == 502
+
+
+def test_claude_cut_off_reply_is_not_shown():
+    client, _ = claude(text="- Department Manager: PHP 7", stop_reason="max_tokens")
+    with pytest.raises(ChatServiceError) as info:
+        client.reply("SYS", [], "c")
+    assert info.value.code == "cut_off"
+
+
+def test_claude_does_not_retry():
+    assert ClaudeChatClient(api_key="k", model="m").client.max_retries == 0
+
+
+def test_gemini_total_wait_stays_within_timeout():
+    options = GeminiChatClient(api_key="k", model="m", timeout_seconds=30).client._api_client._http_options
+    assert options.retry_options.attempts * options.timeout <= 30_000

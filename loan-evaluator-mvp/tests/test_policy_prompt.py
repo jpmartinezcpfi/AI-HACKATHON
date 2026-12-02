@@ -26,3 +26,13 @@ def test_prompt_contains_policy_and_rules():
     assert "SSS" in prompt
     assert "Taglish" in prompt
     assert "team leader" in prompt
+
+
+def test_prompt_does_not_tie_salary_loan_to_hr_manager():
+    prompt = build_system_prompt()
+    assert "every loan goes through HR's evaluation and approval [3.17.2.1] [3.17.3.1] [3.17.3.6]" not in prompt
+    assert "Emergency Loan applications are approved by the Human Resources Manager [3.17.3.6]" in prompt
+
+
+def test_policy_text_has_no_note_about_the_user():
+    assert "the user" not in load_policy()

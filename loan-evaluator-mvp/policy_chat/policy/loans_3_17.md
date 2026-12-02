@@ -54,7 +54,7 @@ d. Those affected by unforeseen events such as fire and other accidents.
 
 **3.17.3.5** The following are the maximum allowable rates per job level:
 
-| Job Level | Salary Loan Amount *(Emergency Loan limits; confirmed by the user)* |
+| Job Level | Salary Loan Amount *(these are the Emergency Loan limits)* |
 |---|---|
 | Rank and File | PHP 25,000 |
 | Supervisor | PHP 35,000 |

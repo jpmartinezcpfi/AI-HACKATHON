@@ -28,8 +28,9 @@ CHAT_EXTENSION_KEY = "policy_chat.client"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5"
 DEFAULT_TIMEOUT_SECONDS = 30.0
-MAX_OUTPUT_TOKENS = 1024
-TEMPERATURE = 0.2
+MAX_OUTPUT_TOKENS = 4096  # roomy: on Gemini, thinking tokens count against this limit
+TEMPERATURE = 0.2  # Gemini only; the installed Anthropic SDK's messages.create takes no temperature
+GEMINI_ATTEMPTS = 2  # one retry on 5xx; each attempt gets an equal share of CHAT_TIMEOUT_SECONDS
 
 RATE_LIMITED = "Tuni is answering a lot of questions right now. Try again in a minute."
 TIMED_OUT = "Tuni took too long to answer. Try again."
@@ -37,6 +38,7 @@ UNREACHABLE = "Tuni can't reach the AI service. Check the internet connection an
 BUSY = "Tuni is having trouble right now. Try again in a moment."
 KEY_REJECTED = "The AI key was rejected. Check the key in .env and restart the app."
 NO_ANSWER = "Tuni couldn't come up with an answer. Try asking another way."
+CUT_OFF = "Tuni's answer got cut off. Try asking a shorter or more specific question."
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,11 @@ def _no_answer() -> ChatServiceError:
     return ChatServiceError(NO_ANSWER, code="no_answer", http_status=502)
 
 
+def _cut_off() -> ChatServiceError:
+    """A truncated reply can end mid-figure ("PHP 7"), so it is never shown."""
+    return ChatServiceError(CUT_OFF, code="cut_off", http_status=502)
+
+
 class GeminiChatClient(ChatClient):
     provider = "gemini"
 
@@ -74,8 +81,9 @@ class GeminiChatClient(ChatClient):
         self.client = client or genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
-                timeout=int(timeout_seconds * 1000),  # milliseconds
-                retry_options=types.HttpRetryOptions(attempts=2, http_status_codes=[500, 502, 503, 504]),
+                timeout=int(timeout_seconds * 1000 / GEMINI_ATTEMPTS),  # per attempt, in milliseconds
+                retry_options=types.HttpRetryOptions(attempts=GEMINI_ATTEMPTS,
+                                                     http_status_codes=[500, 502, 503, 504]),
             ),
         )
 
@@ -101,6 +109,9 @@ class GeminiChatClient(ChatClient):
         log.info("Tuni reply: provider=gemini model=%s elapsed_ms=%d tokens_in=%s tokens_out=%s", self.model,
                  (time.monotonic() - started) * 1000, getattr(usage, "prompt_token_count", None),
                  getattr(usage, "candidates_token_count", None))
+        candidates = getattr(response, "candidates", None) or []
+        if candidates and "MAX_TOKENS" in str(getattr(candidates[0], "finish_reason", "")):
+            raise _cut_off()
         try:
             text = (response.text or "").strip()
         except ValueError:  # blocked or empty candidates
@@ -133,7 +144,8 @@ class ClaudeChatClient(ChatClient):
             raise ChatConfigError("ANTHROPIC_API_KEY is not set. Add it to your .env file and restart the app.")
         self.model = model
         self.timeout_seconds = timeout_seconds
-        self.client = client or anthropic.Anthropic(api_key=api_key, timeout=timeout_seconds, max_retries=1)
+        # No retries: the SDK would otherwise wait out rate limits (retry-after) and repeat timeouts.
+        self.client = client or anthropic.Anthropic(api_key=api_key, timeout=timeout_seconds, max_retries=0)
 
     def reply(self, system: str, history: list[ChatTurn], message: str) -> str:
         messages = [{"role": turn.role, "content": turn.text} for turn in history]
@@ -143,7 +155,6 @@ class ClaudeChatClient(ChatClient):
             response = self.client.messages.create(
                 model=self.model,
                 max_tokens=MAX_OUTPUT_TOKENS,
-                temperature=TEMPERATURE,
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 messages=messages,
             )
@@ -164,7 +175,9 @@ class ClaudeChatClient(ChatClient):
         log.info("Tuni reply: provider=claude model=%s elapsed_ms=%d tokens_in=%s tokens_out=%s", self.model,
                  (time.monotonic() - started) * 1000, getattr(usage, "input_tokens", None),
                  getattr(usage, "output_tokens", None))
-        text = "".join(block.text for block in response.content if getattr(block, "type", "") == "text").strip()
+        if getattr(response, "stop_reason", None) == "max_tokens":
+            raise _cut_off()
+        text ="".join(block.text for block in response.content if getattr(block, "type", "") == "text").strip()
         if not text:
             raise _no_answer()
         return text

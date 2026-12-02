@@ -147,8 +147,9 @@ Built from `policy/loans_3_17.md` plus these rules, written into `prompt.py`:
 3. Cite every rule used in square brackets, using only clause numbers that appear in the policy,
    for example `[3.17.2.1]`.
 4. Don't decide for the employee: no "you qualify", no approvals, no computed amounts or
-   installments. Explain the rule, and say that HR evaluates and approves every loan
-   (3.17.2.1, 3.17.3.1, 3.17.3.6).
+   installments. Explain the rule, and say every loan is subject to evaluation or verification
+   and approval (3.17.2.1, 3.17.3.1). Emergency Loan applications are approved by the HR Manager
+   (3.17.3.6). For the Salary Loan, see rule 9.
 5. Quote the 70% rule as written ("total deductions ... shall not exceed 70% of their net pay").
    Don't reinterpret it.
 6. Reply in the employee's language (English, Filipino or Taglish). Be warm and brief: 2 to 5
@@ -308,7 +309,7 @@ d. Those affected by unforeseen events such as fire and other accidents.
 
 **3.17.3.5** The following are the maximum allowable rates per job level:
 
-| Job Level | Salary Loan Amount *(Emergency Loan limits; confirmed by the user)* |
+| Job Level | Salary Loan Amount *(these are the Emergency Loan limits)* |
 |---|---|
 | Rank and File | PHP 25,000 |
 | Supervisor | PHP 35,000 |
