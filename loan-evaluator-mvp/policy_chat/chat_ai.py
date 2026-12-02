@@ -1,9 +1,13 @@
 """Chat with the configured AI provider (Gemini or Claude). One call per question; nothing is stored.
 
 Uses the same .env settings as the salary card reader (AI_PROVIDER, GEMINI_API_KEY, GEMINI_MODEL,
-ANTHROPIC_API_KEY, AI_MODEL), plus CHAT_TIMEOUT_SECONDS. Unlike the card reader there is no fallback
-model and no waiting out rate limits: a lighter model is more likely to mix up the two loans, and a chat
-shouldn't hang. Logs record provider, model, timing and token counts only, never message text.
+ANTHROPIC_API_KEY, AI_MODEL, GEMINI_FALLBACK_MODEL), plus CHAT_TIMEOUT_SECONDS.
+
+When the main Gemini model is overloaded (5xx, e.g. 503 "high demand"), the question is asked once more
+on the backup model (GEMINI_FALLBACK_MODEL, default gemini-3.5-flash-lite), like the card reader does.
+Run scripts/verify_chat.py on the backup model too, since a lighter model is likelier to mix up the two
+loans. Rate limits are never waited out, so a chat doesn't hang. Logs record provider, model, timing and
+token counts only, never message text.
 """
 import logging
 import os
@@ -26,11 +30,14 @@ log = logging.getLogger("policy_chat")
 
 CHAT_EXTENSION_KEY = "policy_chat.client"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5"
 DEFAULT_TIMEOUT_SECONDS = 30.0
 MAX_OUTPUT_TOKENS = 4096  # roomy: on Gemini, thinking tokens count against this limit
 TEMPERATURE = 0.2  # Gemini only; the installed Anthropic SDK's messages.create takes no temperature
-GEMINI_ATTEMPTS = 2  # one retry on 5xx; each attempt gets an equal share of CHAT_TIMEOUT_SECONDS
+# One call to the main model and at most one to the backup; each gets half of CHAT_TIMEOUT_SECONDS.
+# The SDK doesn't retry: repeating a call to an overloaded model only wastes the employee's time.
+GEMINI_CALLS = 2
 
 RATE_LIMITED = "Tuni is answering a lot of questions right now. Try again in a minute."
 TIMED_OUT = "Tuni took too long to answer. Try again."
@@ -73,17 +80,18 @@ class GeminiChatClient(ChatClient):
     provider = "gemini"
 
     def __init__(self, *, api_key: str, model: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
-                 client: Any = None):
+                 fallback_model: str | None = None, client: Any = None):
         if client is None and not api_key:
             raise ChatConfigError("GEMINI_API_KEY is not set. Add it to your .env file and restart the app.")
         self.model = model
+        fallback_model = (fallback_model or "").strip()
+        self.fallback_model = fallback_model if fallback_model and fallback_model != model else None
         self.timeout_seconds = timeout_seconds
         self.client = client or genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(
-                timeout=int(timeout_seconds * 1000 / GEMINI_ATTEMPTS),  # per attempt, in milliseconds
-                retry_options=types.HttpRetryOptions(attempts=GEMINI_ATTEMPTS,
-                                                     http_status_codes=[500, 502, 503, 504]),
+                timeout=int(timeout_seconds * 1000 / GEMINI_CALLS),  # per call, in milliseconds
+                retry_options=types.HttpRetryOptions(attempts=1),
             ),
         )
 
@@ -97,16 +105,25 @@ class GeminiChatClient(ChatClient):
             system_instruction=system, temperature=TEMPERATURE, max_output_tokens=MAX_OUTPUT_TOKENS,
         )
         started = time.monotonic()
+        model = self.model
         try:
-            response = self.client.models.generate_content(model=self.model, contents=contents, config=config)
+            try:
+                response = self.client.models.generate_content(model=model, contents=contents, config=config)
+            except genai_errors.APIError as exc:
+                if not ((exc.code or 0) >= 500 and self.fallback_model):
+                    raise
+                log.warning("Gemini model %s busy (%s %s); asking the backup model %s", model, exc.code,
+                            getattr(exc, "status", ""), self.fallback_model)
+                model = self.fallback_model
+                response = self.client.models.generate_content(model=model, contents=contents, config=config)
         except genai_errors.APIError as exc:
-            raise self._translate(exc) from exc
+            raise self._translate(exc, model) from exc
         except httpx2.TimeoutException as exc:
             raise ChatServiceError(TIMED_OUT, code="ai_timeout") from exc
         except httpx2.TransportError as exc:
             raise ChatServiceError(UNREACHABLE, code="ai_unreachable") from exc
         usage = getattr(response, "usage_metadata", None)
-        log.info("Tuni reply: provider=gemini model=%s elapsed_ms=%d tokens_in=%s tokens_out=%s", self.model,
+        log.info("Tuni reply: provider=gemini model=%s elapsed_ms=%d tokens_in=%s tokens_out=%s", model,
                  (time.monotonic() - started) * 1000, getattr(usage, "prompt_token_count", None),
                  getattr(usage, "candidates_token_count", None))
         candidates = getattr(response, "candidates", None) or []
@@ -120,16 +137,16 @@ class GeminiChatClient(ChatClient):
             raise _no_answer()
         return text
 
-    def _translate(self, exc: genai_errors.APIError) -> Exception:
+    def _translate(self, exc: genai_errors.APIError, model: str) -> Exception:
         code = exc.code or 0
         message = str(getattr(exc, "message", "") or "")
-        log.warning("Gemini API error %s (%s)", code, getattr(exc, "status", ""))
+        log.warning("Gemini API error %s (%s) on %s: %s", code, getattr(exc, "status", ""), model, message[:200])
         if code in (400, 401) and re.search(r"API key", message, re.IGNORECASE):
             return ChatConfigError(KEY_REJECTED)
         if code == 403:
             return ChatConfigError(KEY_REJECTED)
         if code == 404:
-            return _model_not_found(self.model)
+            return _model_not_found(model)
         if code == 429:
             return ChatServiceError(RATE_LIMITED, code="rate_limited")
         return ChatServiceError(BUSY, code="ai_busy")
@@ -191,6 +208,8 @@ def build_chat_client(settings: Mapping[str, Any]) -> ChatClient:
             api_key=settings.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY", ""),
             model=settings.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL,
             timeout_seconds=timeout,
+            fallback_model=(settings.get("GEMINI_FALLBACK_MODEL") or os.getenv("GEMINI_FALLBACK_MODEL")
+                            or DEFAULT_GEMINI_FALLBACK_MODEL),
         )
     if provider == "claude":
         return ClaudeChatClient(

@@ -36,3 +36,17 @@ def test_prompt_does_not_tie_salary_loan_to_hr_manager():
 
 def test_policy_text_has_no_note_about_the_user():
     assert "the user" not in load_policy()
+
+
+def test_prompt_points_to_hr_when_declining_a_verdict():
+    assert "HR evaluates and approves every loan" in build_system_prompt()
+
+
+def test_prompt_forbids_citing_its_own_rule_numbers():
+    assert "Never cite the numbers of these rules" in build_system_prompt()
+
+
+def test_prompt_matches_the_question_language_and_skips_repeat_greetings():
+    prompt = build_system_prompt()
+    assert "If the latest question is in English, reply in English" in prompt
+    assert "Don't introduce yourself" in prompt

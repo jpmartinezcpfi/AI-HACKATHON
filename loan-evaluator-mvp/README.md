@@ -311,7 +311,11 @@ Tuni answers **only** from section 3.17 of the Benefits Administration Policy (C
 stored in `policy_chat/policy/loans_3_17.md`. It keeps the two loans' limit tables apart (3.17.2.3
 for the Salary Loan, 3.17.3.5 for the Emergency Loan). It never says whether someone qualifies and
 never computes amounts. Where the policy is silent or unclear, it says so and points to HR. It uses
-the same AI provider and key as the card reader (`AI_PROVIDER`), with no fallback model.
+the same AI provider and key as the card reader (`AI_PROVIDER`). When Gemini's main model is
+overloaded ("high demand", HTTP 503), Tuni asks the backup model (`GEMINI_FALLBACK_MODEL`, default
+`gemini-3.5-flash-lite`) instead, as the card reader does. To check answers on the backup model, run
+`$env:GEMINI_MODEL="gemini-3.5-flash-lite"; .venv\Scripts\python scripts\verify_chat.py --delay 8` in
+PowerShell (then close that terminal, or run `Remove-Item Env:GEMINI_MODEL`).
 
 **Updating the policy:** edit `policy_chat/policy/loans_3_17.md` and, if a rule about an unclear
 point changes, `policy_chat/prompt.py`. Then run the answer check below.

@@ -19,13 +19,15 @@ RATE_LIMIT_MESSAGE = "Tuni is answering a lot of questions right now. Try again 
 
 
 class FakeGeminiModels:
-    def __init__(self, text=" answer \n", error=None, finish_reason="STOP"):
+    def __init__(self, text=" answer \n", error=None, finish_reason="STOP", errors_by_model=None):
         self.text, self.error, self.finish_reason, self.calls = text, error, finish_reason, []
+        self.errors_by_model = errors_by_model or {}
 
     def generate_content(self, **kwargs):
         self.calls.append(kwargs)
-        if self.error:
-            raise self.error
+        error = self.errors_by_model.get(kwargs["model"], self.error)
+        if error:
+            raise error
         return SimpleNamespace(text=self.text, usage_metadata=None,
                                candidates=[SimpleNamespace(finish_reason=self.finish_reason)])
 
@@ -150,5 +152,50 @@ def test_claude_does_not_retry():
 
 
 def test_gemini_total_wait_stays_within_timeout():
+    # The main model and the backup each get one attempt; both together fit in CHAT_TIMEOUT_SECONDS.
     options = GeminiChatClient(api_key="k", model="m", timeout_seconds=30).client._api_client._http_options
-    assert options.retry_options.attempts * options.timeout <= 30_000
+    assert options.retry_options.attempts == 1
+    assert 2 * options.timeout <= 30_000
+
+
+def busy_error():
+    return genai_errors.ServerError(503, {"error": {"message": "high demand", "status": "UNAVAILABLE"}})
+
+
+def gemini_with_backup(**kw):
+    models = FakeGeminiModels(**kw)
+    client = GeminiChatClient(api_key="", model="main", fallback_model="lite", client=SimpleNamespace(models=models))
+    return client, models
+
+
+def test_gemini_switches_to_backup_when_busy():
+    client, models = gemini_with_backup(errors_by_model={"main": busy_error()})
+    assert client.reply("SYS", [], "c") == "answer"
+    assert [call["model"] for call in models.calls] == ["main", "lite"]
+    assert models.calls[1]["config"].system_instruction == "SYS"
+
+
+def test_gemini_backup_also_busy_shows_busy_message():
+    client, models = gemini_with_backup(error=busy_error())
+    with pytest.raises(ChatServiceError) as info:
+        client.reply("SYS", [], "c")
+    assert info.value.code == "ai_busy"
+    assert [call["model"] for call in models.calls] == ["main", "lite"]
+
+
+def test_gemini_does_not_switch_on_rate_limit():
+    client, models = gemini_with_backup(error=genai_errors.APIError(429, {"error": {"message": "quota"}}))
+    with pytest.raises(ChatServiceError) as info:
+        client.reply("SYS", [], "c")
+    assert info.value.code == "rate_limited"
+    assert [call["model"] for call in models.calls] == ["main"]
+
+
+def test_build_chat_client_backup_model_settings():
+    default = build_chat_client({"AI_PROVIDER": "gemini", "GEMINI_API_KEY": "k"})
+    assert default.fallback_model == "gemini-3.5-flash-lite"
+    custom = build_chat_client({"AI_PROVIDER": "gemini", "GEMINI_API_KEY": "k", "GEMINI_FALLBACK_MODEL": "x-lite"})
+    assert custom.fallback_model == "x-lite"
+    same = build_chat_client({"AI_PROVIDER": "gemini", "GEMINI_API_KEY": "k",
+                              "GEMINI_MODEL": "gemini-3.5-flash-lite"})
+    assert same.fallback_model is None
