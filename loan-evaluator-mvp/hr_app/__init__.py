@@ -19,6 +19,10 @@ def create_app(config_object: type = Config) -> Flask:
 
     app.register_blueprint(loan_evaluator_bp)
 
+    from policy_chat import policy_chat_bp
+
+    app.register_blueprint(policy_chat_bp)
+
     @app.get("/")
     def home():
         return redirect(url_for("loan_evaluator.index"))

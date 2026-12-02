@@ -42,6 +42,9 @@ class Config:
     MAX_UPLOAD_MB = _env_int("MAX_UPLOAD_MB", 10)
     LOAN_EVALUATOR_DEBUG_PREVIEW = _env_flag("LOAN_EVALUATOR_DEBUG_PREVIEW")
 
+    # Tuni (policy chat). Uses the AI_PROVIDER and key settings above.
+    CHAT_TIMEOUT_SECONDS = _env_float("CHAT_TIMEOUT_SECONDS", 30.0)
+
     # Flask rejects request bodies above this. The extra 256 KB covers multipart overhead,
     # so a file of exactly MAX_UPLOAD_MB still gets through; the route checks the file itself.
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024 + 256 * 1024

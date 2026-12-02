@@ -14,3 +14,5 @@ policy_chat_bp = Blueprint(
     template_folder="templates",
     static_folder="static",
 )
+
+from . import routes  # noqa: E402,F401  (registers the views on the blueprint)
