@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block title %}Employee Portal{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" crossorigin="anonymous">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+  {# If your app uses Flask-WTF, add: <meta name="csrf-token" content="{{ csrf_token() }}"> #}
+  <link rel="stylesheet" href="{{ url_for('policy_chat.static', filename='policy_chat/policy_chat.css') }}">
+  <style>
+    /* Employee Portal: Century Pacific teal, white and near-black; a faint teal doodle pattern.
+       The header comes from portal_shell, shared with the HR Portal (a separate app). */
+    .portal {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0;
+      font-family: "DM Sans", system-ui, sans-serif;
+      color: #111418;
+      background-color: #f3f9f9;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%231b8a96' stroke-opacity='.10' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 44c12-14 34-14 46 0-12 14-34 14-46 0zm46 0 12-9v18z'/%3E%3Ccircle cx='134' cy='34' r='11'/%3E%3Cpath d='M134 28v12M130 31h6a3 3 0 0 1 0 6h-6'/%3E%3Cpath d='m118 118 5 10 11 1-8 7 2 11-10-6-10 6 2-11-8-7 11-1z'/%3E%3Cpath d='M34 128h24M46 116v24'/%3E%3Cpath d='M88 76c6-6 14-6 20 0'/%3E%3C/svg%3E");
+    }
+    .portal-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  </style>
+  {% include "_portal_header_styles.html" %}
+  {% block head %}{% endblock %}
+</head>
+<body class="portal">
+  {% set portal = {"name": "Employee Portal", "icon": "chat", "home": url_for("employee_portal"),
+                   "links": [],
+                   "user": {"name": "Employee", "role": "Century Pacific Food", "initials": "EM"},
+                   "logout": url_for("portal_shell.login")} %}
+  {% include "_portal_header.html" %}
+  <main class="portal-main">
+    {% block content %}{% endblock %}
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  {% block tuni %}{% include "policy_chat/widget.html" %}{% endblock %}
+  <script src="{{ url_for('policy_chat.static', filename='policy_chat/policy_chat.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

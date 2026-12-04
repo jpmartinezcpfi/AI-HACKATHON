@@ -1,114 +1,171 @@
 /* Scoped to .le-app so it can live inside the host HR app without touching its styles.
-   Motif: payroll paper. Ballpoint-ink text, greenbar ledger paper for the drop zone and tables,
-   a yellow highlighter on anything HR should double-check, a confidence bar graph under the form,
-   and a rubber stamp for the verdict. */
+   Look: "Clarity" in Century Pacific's colours, matching the Employee Portal: logo teal, white and near-black,
+   with brand yellow as the one accent (upload icon, loan-type tags). The main colour role is still called
+   "navy" here (buttons, key numbers); it now holds a deeper teal so white text on it stays readable.
+   Green, ochre and red are kept for results only (eligible, to check, declined or over the limit). One font, DM Sans. */
 
 .le-app {
-  --le-ink: #1f2a44;
-  --le-ink-soft: #46506a;
-  --le-paper: #ffffff;
-  --le-ledger: #eaf4ee;
-  --le-ledger-line: #c9dfd1;
-  --le-green: #2f6b4f;
-  --le-green-dark: #234f3b;
-  --le-marker: 255, 222, 74;
-  --le-marker-edge: #c9a400;
-  --le-stamp: #a8251c;
-  --le-muted: #667085;
-  font-family: "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --le-navy: #167a85;
+  --le-navy-dark: #0f5a62;
+  --le-navy-tint: #e2f2f3;
+  --le-navy-line: #9fd0d5;
+  --le-teal: #1b8a96;
+  --le-teal-text: #13666f;
+  --le-teal-tint: #e2f2f3;
+  --le-orange: #f5c518;
+  --le-orange-text: #13666f;
+  --le-orange-tint: #fff3c4;
+  --le-peach: #f5c518;
+  --le-peach-text: #5c4700;
+  --le-peach-tint: #fff3c4;
+  --le-green: #2e7d4f;
+  --le-green-text: #1f6b3f;
+  --le-green-tint: #e3f3e8;
+  --le-amber: #c98a00;
+  --le-amber-text: #6b4a00;
+  --le-amber-tint: #fbefc8;
+  --le-rose: #c62828;
+  --le-rose-text: #9b1c1c;
+  --le-rose-tint: #fde4e4;
+  --le-bg: #f3f9f9;
+  --le-ink: #111418;
+  --le-ink-soft: #3f4a50;
+  --le-muted: #5b666c;
+  --le-line: #d6e6e8;
+  --le-card: #ffffff;
+  --le-existing: #8a969c;
+  --le-radius: 16px;
+  --le-shadow: 0 1px 2px rgba(17, 20, 24, 0.04), 0 8px 24px rgba(17, 20, 24, 0.05);
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--le-ink);
 }
+.le-app .le-display { font-family: "DM Sans", system-ui, sans-serif; }
 
 /* ---- heading ---- */
 .le-app .le-intro { margin-bottom: 1.75rem; }
+.le-app .le-eyebrow {
+  margin: 0 0 0.4rem;
+  color: var(--le-orange-text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
 .le-app .le-title {
-  font-size: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem);
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: clamp(1.75rem, 1.25rem + 1.5vw, 2.375rem);
   font-weight: 700;
   letter-spacing: -0.015em;
-  line-height: 1.1;
-  margin: 0 0 0.4rem;
+  line-height: 1.12;
+  margin: 0 0 0.5rem;
 }
-.le-app .le-lede { color: var(--le-ink-soft); font-size: 1.0625rem; max-width: 58ch; margin: 0; }
+.le-app .le-lede { color: var(--le-ink-soft); font-size: 1.0625rem; max-width: 62ch; margin: 0; }
 
-/* ---- upload panel ---- */
-.le-app .le-panel {
-  background: var(--le-paper);
-  border: 1px solid var(--le-ledger-line);
-  border-radius: 14px;
-  padding: 1.25rem;
+/* ---- two columns: the salary card on the left, the verdict on the right ---- */
+.le-app .le-layout { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: flex-start; }
+.le-app .le-col-main { flex: 1 1 34rem; min-width: 0; display: flex; flex-direction: column; gap: 1.25rem; }
+.le-app .le-col-side { flex: 1 1 28rem; min-width: 0; }
+@media (min-width: 1200px) {
+  .le-app .le-col-side { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow-y: auto; border-radius: 20px; }
 }
-@media (min-width: 992px) { .le-app .le-sticky { position: sticky; top: 1rem; } }
 
+/* ---- cards ---- */
+.le-app .le-panel,
+.le-app .le-section,
+.le-app .le-assess {
+  background: var(--le-card);
+  border: 1px solid var(--le-line);
+  border-radius: var(--le-radius);
+  box-shadow: var(--le-shadow);
+}
+.le-app .le-panel { padding: 1.25rem; }
+
+/* ---- upload ---- */
 .le-app .le-drop {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 1.75rem 1.25rem;
-  border: 2px dashed var(--le-ledger-line);
-  border-radius: 10px;
-  /* greenbar continuous-form paper */
-  background: repeating-linear-gradient(to bottom, var(--le-ledger) 0 26px, var(--le-paper) 26px 52px);
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 2px dashed var(--le-navy-line);
+  border-radius: 14px;
+  background: var(--le-navy-tint);
   cursor: pointer;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
 }
 .le-app .le-drop:hover,
-.le-app .le-drop.is-over { border-color: var(--le-green); }
-.le-app .le-drop.is-busy { opacity: 0.55; pointer-events: none; }
-.le-app .le-drop-title { font-size: 1.125rem; font-weight: 700; }
-.le-app .le-drop-sub { color: var(--le-ink-soft); }
-.le-app .le-drop-meta { color: var(--le-muted); font-size: 0.8125rem; margin-top: 0.5rem; }
-/* the real file input is visually hidden after the label; show its keyboard focus on the drop zone */
-.le-app .le-drop:has(+ #le-file:focus-visible) { outline: 3px solid var(--le-ink); outline-offset: 2px; }
-
-.le-app .le-file {
-  margin: 0.75rem 0 0;
-  font-size: 0.9375rem;
-  overflow-wrap: anywhere;
+.le-app .le-drop.is-over { border-color: var(--le-navy); background: #cfe8ea; }
+.le-app .le-drop.is-over { transform: scale(1.01); }
+.le-app .le-drop.is-busy { opacity: 0.6; pointer-events: none; }
+.le-app .le-drop-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 12px;
+  background: var(--le-orange-tint);
+  color: var(--le-teal-text);
+  box-shadow: 0 2px 8px rgba(17, 20, 24, 0.12);
 }
-.le-app .le-file span { color: var(--le-muted); }
+.le-app .le-drop-text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.le-app .le-drop-title { font-size: 1.0625rem; font-weight: 700; }
+.le-app .le-drop-sub { color: var(--le-ink-soft); font-size: 0.9375rem; }
+.le-app .le-drop-meta { color: var(--le-muted); font-size: 0.8125rem; margin-top: 0.25rem; }
+/* the real file input is visually hidden after the label; show its keyboard focus on the drop zone */
+.le-app .le-drop:has(+ #le-file:focus-visible) { outline: 3px solid var(--le-navy); outline-offset: 2px; }
 
+.le-app .le-file { margin: 0.75rem 0 0; font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.le-app .le-file span { color: var(--le-muted); font-weight: 400; }
+
+.le-app .btn { border-radius: 10px; min-height: 44px; font-weight: 600; }
+.le-app .btn-sm { min-height: 36px; }
 .le-app .le-btn-primary {
-  --bs-btn-color: #fff;
-  --bs-btn-bg: var(--le-green);
-  --bs-btn-border-color: var(--le-green);
-  --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: var(--le-green-dark);
-  --bs-btn-hover-border-color: var(--le-green-dark);
-  --bs-btn-active-bg: var(--le-green-dark);
-  --bs-btn-active-color: #fff;
-  --bs-btn-disabled-bg: #9db5a8;
-  --bs-btn-disabled-border-color: #9db5a8;
-  --bs-btn-disabled-color: #fff;
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: var(--le-navy);
+  --bs-btn-border-color: var(--le-navy);
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: var(--le-navy-dark);
+  --bs-btn-hover-border-color: var(--le-navy-dark);
+  --bs-btn-active-bg: var(--le-navy-dark);
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-disabled-bg: #9fd0d5;
+  --bs-btn-disabled-border-color: #9fd0d5;
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-focus-shadow-rgb: 1, 32, 78;
   font-weight: 700;
 }
 .le-app .le-btn-quiet {
-  --bs-btn-color: var(--le-ink);
-  --bs-btn-border-color: var(--le-ledger-line);
-  --bs-btn-hover-bg: var(--le-ledger);
-  --bs-btn-hover-border-color: var(--le-ledger-line);
-  --bs-btn-hover-color: var(--le-ink);
+  --bs-btn-color: var(--le-navy);
+  --bs-btn-bg: #ffffff;
+  --bs-btn-border-color: var(--le-navy-line);
+  --bs-btn-hover-bg: var(--le-navy-tint);
+  --bs-btn-hover-border-color: #9fd0d5;
+  --bs-btn-hover-color: var(--le-navy-dark);
+  --bs-btn-active-bg: #cfe8ea;
+  --bs-btn-active-color: var(--le-navy-dark);
+  --bs-btn-focus-shadow-rgb: 1, 32, 78;
 }
 .le-app .le-status { min-height: 1.5rem; margin: 0.75rem 0 0; color: var(--le-ink-soft); font-size: 0.9375rem; }
 
-/* ---- review counts ---- */
+/* ---- review counts: three tiles ---- */
 .le-app .le-review {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
   margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--le-ledger-line);
 }
 .le-app .le-review[hidden] { display: none; }
-.le-app .le-stat strong { display: inline-block; font-size: 1.75rem; line-height: 1.1; padding: 0 0.15em; }
+.le-app .le-stat { padding: 0.75rem 0.9rem; border: 1px solid var(--le-line); border-radius: 12px; background: var(--le-bg); }
+.le-app .le-stat strong { display: block; font-family: "DM Sans", system-ui, sans-serif; font-size: 1.75rem; line-height: 1.1; }
 .le-app .le-stat span { display: block; color: var(--le-muted); font-size: 0.8125rem; }
-.le-app .le-stat.is-review strong {
-  background: linear-gradient(100deg, rgba(var(--le-marker), 0) 1%, rgba(var(--le-marker), 0.9) 4%,
-                                      rgba(var(--le-marker), 0.75) 96%, rgba(var(--le-marker), 0) 99%);
-}
-.le-app .le-stat.is-review.is-done strong { background: none; color: var(--le-green); }
-.le-app #le-jump-assess { grid-column: 1 / -1; margin-top: 0.25rem; }
-.le-app .le-meta { grid-column: 1 / -1; margin: 0.25rem 0 0; color: var(--le-muted); font-size: 0.8125rem; }
+.le-app .le-stat.is-review { background: var(--le-amber-tint); border-color: #f0d77a; }
+.le-app .le-stat.is-review strong, .le-app .le-stat.is-review span { color: var(--le-amber-text); }
+.le-app .le-stat.is-review.is-done { background: var(--le-green-tint); border-color: #b5dcc3; }
+.le-app .le-stat.is-review.is-done strong, .le-app .le-stat.is-review.is-done span { color: var(--le-green-text); }
+.le-app #le-jump-assess { grid-column: 1 / -1; }
+.le-app .le-meta { grid-column: 1 / -1; margin: 0; color: var(--le-muted); font-size: 0.8125rem; }
+@media (min-width: 1200px) { .le-app #le-jump-assess { display: none; } }
 
 .le-app .le-debug { margin-top: 1rem; font-size: 0.8125rem; }
 .le-app .le-debug summary { cursor: pointer; color: var(--le-ink-soft); }
@@ -116,180 +173,202 @@
   max-height: 22rem;
   margin-top: 0.5rem;
   padding: 0.75rem;
-  background: #f6f8f7;
+  background: var(--le-bg);
   border-radius: 8px;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
-/* ---- form ---- */
-.le-app .le-section {
-  border: 0;
-  border-top: 1px solid var(--le-ledger-line);
-  margin: 0 0 1.75rem;
-  padding: 1.25rem 0 0;
-}
-.le-app .le-section:first-child { border-top: 0; padding-top: 0; }
+/* ---- form: each fieldset is a card ---- */
+.le-app .le-form { display: flex; flex-direction: column; gap: 1.25rem; }
+.le-app .le-section { margin: 0; padding: 1.25rem 1.375rem 1.375rem; min-width: 0; }
 .le-app .le-section legend {
-  float: none;
-  width: auto;
-  font-size: 1.1875rem;
+  float: left;
+  width: 100%;
+  margin-bottom: 1rem;
+  font-size: 1.0625rem;
   font-weight: 700;
-  margin-bottom: 0.9rem;
 }
-.le-app .form-label { font-size: 0.875rem; color: var(--le-ink-soft); margin-bottom: 0.3rem; }
+.le-app .le-section legend + * { clear: left; }
+.le-app .form-label { font-size: 0.8125rem; font-weight: 500; color: var(--le-ink-soft); margin-bottom: 0.3rem; }
 .le-app .form-control,
-.le-app .form-select { color: var(--le-ink); border-color: #cdd5d1; }
+.le-app .form-select { color: var(--le-ink); border-color: #c7dadd; border-radius: 10px; min-height: 42px; }
+.le-app .form-control-sm, .le-app .form-select-sm { min-height: 36px; border-radius: 8px; }
 .le-app .form-control:focus,
 .le-app .form-select:focus {
-  border-color: var(--le-ink);
-  box-shadow: 0 0 0 0.2rem rgba(31, 42, 68, 0.2);
+  border-color: var(--le-navy);
+  box-shadow: 0 0 0 0.2rem rgba(17, 20, 24, 0.2);
 }
 .le-app .le-num { font-variant-numeric: tabular-nums; }
 
-.le-app .le-hint { min-height: 1.15rem; margin-top: 0.2rem; font-size: 0.8125rem; color: var(--le-muted); }
-.le-app .le-hint.is-review { color: #7a5d00; }
-.le-app .le-hint.is-computed { color: var(--le-green); }
+.le-app .le-hint { min-height: 1.15rem; margin-top: 0.25rem; font-size: 0.8125rem; color: var(--le-muted); }
+.le-app .le-hint.is-review { color: var(--le-amber-text); font-weight: 500; }
+.le-app .le-hint.is-computed { color: var(--le-teal-text); }
 
-/* fields to double-check: a highlighter stroke, not an error color */
+/* fields to double-check: amber, the "for review" colour */
 .le-app .le-input.le-low,
-.le-app .le-month-input.le-low {
-  border-color: var(--le-marker-edge);
-  background-image: linear-gradient(100deg, rgba(var(--le-marker), 0) 0.5%, rgba(var(--le-marker), 0.85) 2%,
-                                             rgba(var(--le-marker), 0.6) 97%, rgba(var(--le-marker), 0) 99.5%);
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
+.le-app .le-month-input.le-low,
+.le-app .le-job-level.le-low {
+  border-color: var(--le-amber);
+  background-color: var(--le-amber-tint);
+  box-shadow: inset 3px 0 0 var(--le-amber);
 }
-.le-app select.le-input.le-low,
-.le-app select.le-job-level.le-low {
-  background-image: var(--bs-form-select-bg-img),
-                    linear-gradient(100deg, rgba(var(--le-marker), 0) 0.5%, rgba(var(--le-marker), 0.85) 2%,
-                                            rgba(var(--le-marker), 0.6) 97%, rgba(var(--le-marker), 0) 99.5%);
-  background-position: right 0.75rem center, 0 0;
-  background-size: 16px 12px, 100% 100%;
-}
-.le-app .le-input.le-low.le-swipe { animation: le-swipe 0.55s ease-out both; }
-.le-app select.le-input.le-low.le-swipe { animation-name: le-swipe-select; }
-@keyframes le-swipe { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
-@keyframes le-swipe-select { from { background-size: 16px 12px, 0% 100%; } to { background-size: 16px 12px, 100% 100%; } }
+.le-app .le-input.le-low.le-swipe { animation: le-flag 0.6s ease-out both; }
+@keyframes le-flag { from { background-color: #ffffff; box-shadow: inset 0 0 0 var(--le-amber); } to { background-color: var(--le-amber-tint); box-shadow: inset 3px 0 0 var(--le-amber); } }
 
-.le-app .le-input.le-missing { border-style: dashed; background-color: #fbfbfa; }
+.le-app .le-input.le-missing { border-style: dashed; background-color: var(--le-bg); }
 .le-app .le-input.le-missing::placeholder { font-style: italic; color: var(--le-muted); }
 .le-app .le-input.le-missing ~ .le-hint { font-style: italic; }
 .le-app .le-input.le-edited,
-.le-app .le-month-input.le-edited { box-shadow: inset 3px 0 0 var(--le-ink); }
+.le-app .le-month-input.le-edited { box-shadow: inset 3px 0 0 var(--le-navy); }
+.le-app .le-input.le-edited:focus { box-shadow: inset 3px 0 0 var(--le-navy), 0 0 0 0.2rem rgba(17, 20, 24, 0.2); }
 /* filled in from the government tables, not read from the card */
-.le-app .le-input.le-computed { border-style: dashed; border-color: #8fb9a1; background-color: #f4f9f6; }
-.le-app .le-gov-note { margin: -0.6rem 0 0.75rem; max-width: 70ch; }
+.le-app .le-input.le-computed { border-style: dashed; border-color: #9fd0d5; background-color: var(--le-teal-tint); }
+.le-app .le-gov-note { margin: 0 0 0.9rem; max-width: 70ch; }
+.le-app .le-level-note { align-self: center; margin: 0; }
+
 /* how the monthly figures match the payslip's own net pay */
 .le-app .le-recon { margin: 0.75rem 0 0.25rem; font-size: 0.875rem; }
-.le-app .le-recon summary { color: var(--le-ink-soft); font-weight: 700; cursor: pointer; }
+.le-app .le-recon summary { color: var(--le-teal-text); font-weight: 600; cursor: pointer; }
 .le-app .le-recon-intro, .le-app .le-recon-note, .le-app .le-recon-printed { margin: 0.5rem 0; color: var(--le-ink-soft); max-width: 72ch; }
 .le-app .le-recon-table { width: 100%; max-width: 32rem; margin: 0.25rem 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .le-app .le-recon-table th { padding: 0.2rem 0.75rem 0.2rem 0; font-weight: 400; text-align: left; }
 .le-app .le-recon-table td { padding: 0.2rem 0; text-align: right; white-space: nowrap; }
-.le-app .le-recon-table tr.is-total th, .le-app .le-recon-table tr.is-total td { border-top: 1px solid var(--le-ledger-line); font-weight: 700; }
+.le-app .le-recon-table tr.is-total th, .le-app .le-recon-table tr.is-total td { border-top: 1px solid var(--le-line); font-weight: 700; }
 .le-app .le-recon-sub { color: var(--le-muted); font-size: 0.8125rem; }
-.le-app .le-level-note { align-self: center; margin: 0; }
-.le-app .le-input.le-edited:focus { box-shadow: inset 3px 0 0 var(--le-ink), 0 0 0 0.2rem rgba(31, 42, 68, 0.2); }
 
 /* totals line under the salary fields */
-.le-app .le-totals { margin: 0.9rem 0 0; padding: 0.6rem 0.85rem; border-radius: 8px; font-size: 0.9375rem; }
-.le-app .le-totals.is-ok { background: var(--le-ledger); color: var(--le-green-dark); }
-.le-app .le-totals.is-bad { background: #fbeceb; color: var(--le-stamp); font-weight: 700; }
-.le-app .le-totals.is-skipped { background: #f5f6f7; color: var(--le-muted); }
+.le-app .le-totals { margin: 1rem 0 0; padding: 0.65rem 0.9rem; border-radius: 10px; font-size: 0.9375rem; }
+.le-app .le-totals.is-ok { background: var(--le-green-tint); color: var(--le-green-text); }
+.le-app .le-totals.is-bad { background: var(--le-rose-tint); color: var(--le-rose-text); font-weight: 700; }
+.le-app .le-totals.is-skipped { background: var(--le-bg); color: var(--le-muted); }
 
-/* tables on ledger paper */
+/* tables */
 .le-app .le-table { --bs-table-bg: transparent; font-size: 0.9375rem; }
 /* keeps the screen-reader labels of the row buttons inside the scrolling box (no sideways scroll on phones) */
 .le-app .table-responsive { position: relative; }
 .le-app .le-table thead th {
-  font-size: 0.8125rem;
-  font-weight: 400;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--le-muted);
-  border-bottom-color: var(--le-ledger-line);
+  border-bottom-color: var(--le-line);
   white-space: nowrap;
 }
-.le-app .le-table > tbody > tr:nth-child(odd) > * { --bs-table-bg: var(--le-ledger); }
-.le-app .le-table th[scope="row"] { font-weight: 700; min-width: 11rem; }
+.le-app .le-table > tbody > tr > * { border-bottom-color: #eaf2f3; }
+.le-app .le-table > tbody > tr:hover > * { --bs-table-bg: var(--le-bg); }
+.le-app .le-table th[scope="row"] { font-weight: 600; min-width: 11rem; }
 .le-app .le-table .form-control,
 .le-app .le-table .form-select { min-width: 6.5rem; }
 .le-app .le-src { margin-top: 0.15rem; font-size: 0.8125rem; font-weight: 400; color: var(--le-muted); }
-.le-app .le-src.is-review { color: #7a5d00; }
+.le-app .le-src.is-review { color: var(--le-amber-text); }
 .le-app .le-empty-row td { color: var(--le-muted); }
-.le-app .le-remove { --bs-btn-color: var(--le-muted); --bs-btn-hover-color: var(--le-stamp); }
+.le-app .le-remove { --bs-btn-color: var(--le-muted); --bs-btn-hover-color: var(--le-rose-text); }
 
 /* messages */
 .le-app .le-alerts:empty { display: none; }
-.le-app .le-alerts { margin-bottom: 1.25rem; }
-.le-app .le-alert { border-radius: 10px; padding: 0.85rem 1rem; margin-bottom: 0.6rem; font-size: 0.9375rem; }
+.le-app .le-alert { border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 0.6rem; font-size: 0.9375rem; }
 .le-app .le-alert strong { display: block; }
-.le-app .le-alert.is-error { background: #fbeceb; color: var(--le-stamp); border: 1px solid #efc3bf; }
-.le-app .le-alert.is-reject { background: #fff; color: var(--le-stamp); border: 2px solid var(--le-stamp); }
+.le-app .le-alert.is-error { background: var(--le-rose-tint); color: var(--le-rose-text); border: 1px solid #f3c2c2; }
+.le-app .le-alert.is-reject { background: #ffffff; color: var(--le-rose-text); border: 2px solid var(--le-rose); }
 .le-app .le-alert.is-reject strong { font-size: 1.125rem; }
-.le-app .le-alert.is-warning { background: #fff8db; color: #5c4600; border: 1px solid #f0dc8a; }
-.le-app .le-alert.is-note { background: #f3f5f8; color: var(--le-ink-soft); border: 1px solid #e2e6ec; }
+.le-app .le-alert.is-warning { background: var(--le-amber-tint); color: var(--le-amber-text); border: 1px solid #f0d77a; }
+.le-app .le-alert.is-note { background: var(--le-bg); color: var(--le-ink-soft); border: 1px solid var(--le-line); }
 
 /* evidence tooltips (Bootstrap appends them to <body>, outside .le-app) */
 .tooltip.le-tooltip .tooltip-inner {
   max-width: 340px;
   text-align: left;
   white-space: pre-line;
-  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
-  background: #1f2a44;
+  font-family: "DM Sans", system-ui, sans-serif;
+  background: #111418;
 }
 
-/* ---- confidence bar graph (net pay, existing deductions, other deductions) ---- */
-.le-app .le-conf {
-  margin: 0 0 1.25rem;
-  padding: 1rem 1.25rem 1.1rem;
-  border: 1px solid var(--le-ledger-line);
-  border-radius: 12px;
-  background: #fff;
+/* ---- verdict card (right column) ---- */
+.le-app .le-assess { padding: 1.5rem; border-radius: 20px; box-shadow: 0 12px 32px rgba(17, 20, 24, 0.08); }
+.le-app .le-assess-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.le-app .le-assess-title {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.35rem;
 }
-.le-app .le-conf-head {
+.le-app .le-policy-line { color: var(--le-ink-soft); font-size: 0.9375rem; margin: 0 0 1rem; }
+.le-app .le-policy-product { white-space: normal; }
+.le-app .le-policy-source { margin: -0.6rem 0 1rem; color: var(--le-muted); font-size: 0.8125rem; }
+.le-app .le-sample {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--le-orange-tint);
+  color: var(--le-orange-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.le-app .le-assess-empty {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--le-ledger-line);
+  gap: 0.75rem;
+  align-items: center;
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  border: 1px dashed var(--le-navy-line);
+  border-radius: 12px;
+  background: var(--le-navy-tint);
+  color: var(--le-ink-soft);
+  font-size: 0.9375rem;
 }
-.le-app .le-conf-title { margin: 0; font-size: 1.0625rem; font-weight: 700; }
-.le-app .le-conf-col { color: var(--le-muted); font-size: 0.8125rem; font-weight: 700; }
+.le-app .le-assess-empty[hidden] { display: none; }
+.le-app .le-subhint { color: var(--le-muted); font-size: 0.8125rem; margin: 0.5rem 0 0; }
+.le-app .le-month-hint { min-height: 1.15rem; margin-top: 0.2rem; font-size: 0.8125rem; color: var(--le-muted); }
+.le-app .le-assess-status { min-height: 1.25rem; margin: 0 0 0.5rem; }
+
+/* confidence bar graph (net pay, existing deductions, other deductions) */
+.le-app .le-conf { margin: 0 0 1.25rem; padding: 1rem 1.1rem; border: 1px solid var(--le-line); border-radius: 14px; background: var(--le-bg); }
+.le-app .le-conf-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 0.5rem; border-bottom: 1px solid var(--le-line); }
+.le-app .le-conf-title { margin: 0; font-size: 1rem; font-weight: 700; }
+.le-app .le-conf-col { color: var(--le-muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 .le-app .le-conf-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 1.15fr);
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 1.1fr);
   align-items: center;
-  gap: 0.35rem 1.25rem;
-  padding: 0.85rem 0;
-  border-bottom: 1px solid var(--le-ledger-line);
+  gap: 0.35rem 1rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--le-line);
 }
 .le-app .le-conf-row:last-of-type { border-bottom: 0; }
 .le-app .le-conf-figure { display: flex; flex-direction: column; min-width: 0; }
-.le-app .le-conf-label { color: var(--le-ink-soft); font-size: 0.875rem; }
-.le-app .le-conf-amount { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-app .le-conf-label { color: var(--le-ink-soft); font-size: 0.8125rem; }
+.le-app .le-conf-amount { font-family: "DM Sans", system-ui, sans-serif; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .le-app .le-conf-unclear {
   margin-left: 0.5rem;
-  padding: 0 0.4rem;
-  border-radius: 4px;
-  background: #fdebd3;
-  color: #8a4b00;
-  font-size: 0.75rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--le-amber-tint);
+  color: var(--le-amber-text);
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 0.6875rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   vertical-align: 3px;
 }
-.le-app .le-conf-sub { color: var(--le-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.le-app .le-conf-sub { color: var(--le-muted); font-size: 0.75rem; overflow-wrap: anywhere; }
 .le-app .le-conf-meter { display: flex; align-items: center; gap: 0.6rem; }
-.le-app .le-conf-track { flex: 1; height: 12px; border-radius: 999px; background: #e8eef0; overflow: hidden; }
-.le-app .le-conf-fill { display: block; width: 0; height: 100%; border-radius: 999px; background: #3aa893; transition: width 0.5s ease; }
-.le-app .le-conf-row[data-kind="low"] .le-conf-fill { background: #f0a23b; }
+.le-app .le-conf-track { flex: 1; height: 10px; border-radius: 999px; background: #e3eef0; overflow: hidden; }
+.le-app .le-conf-fill { display: block; width: 0; height: 100%; border-radius: 999px; background: var(--le-teal); transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.le-app .le-conf-row[data-kind="low"] .le-conf-fill { background: var(--le-amber); }
 .le-app .le-conf-row[data-kind="checked"] .le-conf-fill { background: var(--le-green); }
-.le-app .le-conf-row[data-kind="entered"] .le-conf-fill { background: var(--le-ink-soft); }
+.le-app .le-conf-row[data-kind="entered"] .le-conf-fill { background: var(--le-navy); }
 .le-app .le-conf-tag {
   flex: none;
   min-width: 6.75rem;
-  padding: 0.2rem 0.65rem;
+  min-height: 32px;
+  padding: 0.25rem 0.7rem;
   border: 1px solid transparent;
   border-radius: 999px;
   font-family: inherit;
@@ -300,216 +379,356 @@
   font-variant-numeric: tabular-nums;
 }
 .le-app button.le-conf-tag { cursor: pointer; }
-.le-app button.le-conf-tag:focus-visible { outline: 3px solid var(--le-ink); outline-offset: 2px; }
-.le-app .le-conf-tag.is-ok { background: #def3ee; color: #0d5a4e; }
-.le-app .le-conf-tag.is-low { background: #f0a23b; color: #3d2600; }
-.le-app .le-conf-tag.is-low:hover { background: #e6941f; }
-.le-app .le-conf-tag.is-checked { background: #fff; color: var(--le-green-dark); border-color: var(--le-green); }
-.le-app .le-conf-tag.is-checked:hover { background: var(--le-ledger); }
+.le-app button.le-conf-tag:focus-visible { outline: 3px solid var(--le-navy); outline-offset: 2px; }
+.le-app .le-conf-tag.is-ok { background: var(--le-teal-tint); color: var(--le-teal-text); }
+.le-app .le-conf-tag.is-low { background: var(--le-amber); color: #2b1d00; }
+.le-app .le-conf-tag.is-low:hover { background: #a87300; }
+.le-app .le-conf-tag.is-checked { background: #ffffff; color: var(--le-green-text); border-color: var(--le-green); }
+.le-app .le-conf-tag.is-checked:hover { background: var(--le-green-tint); }
 .le-app .le-conf-tag.is-entered,
-.le-app .le-conf-tag.is-none { background: #fff; color: var(--le-ink-soft); border-color: var(--le-ledger-line); }
-.le-app .le-conf-tag.is-missing { background: #f2f4f7; color: #5b6474; border: 1px dashed #c5ccd6; }
-.le-app .le-conf-reasons { grid-column: 1 / -1; margin: 0.1rem 0 0; padding: 0; list-style: none; color: #6b4a00; font-size: 0.8125rem; }
+.le-app .le-conf-tag.is-none { background: #ffffff; color: var(--le-ink-soft); border-color: var(--le-line); }
+.le-app .le-conf-tag.is-missing { background: #eef5f6; color: var(--le-muted); border: 1px dashed #c7dadd; }
+.le-app .le-conf-reasons { grid-column: 1 / -1; margin: 0.1rem 0 0; padding: 0; list-style: none; color: var(--le-amber-text); font-size: 0.8125rem; }
 .le-app .le-conf-reasons:empty { display: none; }
-.le-app .le-conf-reasons li::before { content: "● "; color: #f0a23b; }
+.le-app .le-conf-reasons li::before { content: "● "; color: var(--le-amber); }
 .le-app .le-conf-reasons li.is-same { color: var(--le-muted); }
-.le-app .le-conf-reasons li.is-same::before { color: var(--le-ledger-line); }
+.le-app .le-conf-reasons li.is-same::before { color: #c7dadd; }
 .le-app .le-conf-note { margin: 0.5rem 0 0; color: var(--le-muted); font-size: 0.8125rem; }
 .le-app .le-adjust { margin-top: 0.75rem; font-size: 0.875rem; }
-.le-app .le-adjust summary { color: var(--le-ink-soft); font-weight: 700; cursor: pointer; }
-.le-app .le-adjust-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem 1rem; margin-top: 0.75rem; }
+.le-app .le-adjust summary { color: var(--le-teal-text); font-weight: 600; cursor: pointer; }
+.le-app .le-adjust-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem 1rem; margin-top: 0.75rem; }
 .le-app .le-adjust .form-label { margin-bottom: 0.2rem; font-size: 0.8125rem; }
 
-/* ---- loan assessment ---- */
-.le-app .le-assess {
-  margin-top: 2.5rem;
-  padding: 1.5rem;
-  background: var(--le-paper);
-  border: 1px solid var(--le-ledger-line);
-  border-radius: 14px;
-}
-.le-app .le-assess-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 0.35rem; }
-.le-app .le-policy-line { color: var(--le-ink-soft); margin: 0 0 1rem; }
-.le-app .le-sample {
-  display: inline-block;
-  margin-right: 0.4rem;
-  padding: 0 0.4rem;
-  border: 1px solid var(--le-marker-edge);
-  border-radius: 4px;
-  background: rgba(var(--le-marker), 0.45);
-  color: #5c4600;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  vertical-align: 1px;
-}
-.le-app .le-assess-empty {
-  margin: 0 0 1.25rem;
-  padding: 0.6rem 0.85rem;
-  border-radius: 8px;
-  background: #f5f6f7;
-  color: var(--le-muted);
-  font-size: 0.9375rem;
-}
-.le-app .le-subhint { color: var(--le-muted); font-size: 0.875rem; margin: 0.5rem 0 0; }
-.le-app .le-month-hint { min-height: 1.15rem; margin-top: 0.2rem; font-size: 0.8125rem; color: var(--le-muted); }
-.le-app .le-assess-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem 1.5rem; }
-.le-app .le-assess-status { min-height: 1.25rem; margin: 0 0 0.5rem; }
-.le-app .le-policy-product { white-space: normal; }
-.le-app .le-policy-source { margin: -0.6rem 0 1rem; color: var(--le-muted); font-size: 0.8125rem; }
-
-/* the verdict, stamped like a payroll form */
-.le-app .le-verdict {
-  margin-top: 0.5rem;
-  padding: 1.25rem;
-  border: 1px solid var(--le-ledger-line);
-  border-radius: 12px;
-  background: #fbfdfc;
-}
-.le-app .le-verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.1rem; margin-bottom: 0.75rem; }
+/* the verdict */
+.le-app .le-verdict { margin-top: 0.5rem; animation: le-rise 0.45s ease both; }
+@keyframes le-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.le-app .le-verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
 .le-app .le-stamp {
-  display: inline-block;
-  padding: 0.2rem 0.7rem;
-  border: 3px solid currentColor;
-  border-radius: 6px;
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transform: rotate(-3deg);
-}
-.le-app .le-stamp.is-ok { color: var(--le-green); }
-.le-app .le-stamp.is-declined { color: var(--le-stamp); }
-.le-app .le-stamp.is-check { color: #8a6a00; }
-.le-app .le-verdict-title { margin: 0 0 0.25rem; font-size: 1.375rem; font-weight: 700; line-height: 1.3; }
-.le-app .le-provisional {
-  padding: 0.15rem 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
   border-radius: 999px;
-  background: #fdebd3;
-  color: #7a4300;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.le-app .le-stamp::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: currentColor; }
+.le-app .le-stamp.is-ok { background: var(--le-green-tint); color: var(--le-green-text); }
+.le-app .le-stamp.is-declined { background: var(--le-rose-tint); color: var(--le-rose-text); }
+.le-app .le-stamp.is-check { background: var(--le-amber-tint); color: var(--le-amber-text); }
+.le-app .le-verdict-title { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
+.le-app .le-provisional {
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--le-amber-tint);
+  color: var(--le-amber-text);
   font-size: 0.8125rem;
   font-weight: 700;
 }
-.le-app .le-bar-block { margin: 1rem 0 1.25rem; }
-.le-app .le-bar-title { margin: 0 0 1.5rem; font-size: 0.875rem; color: var(--le-ink-soft); }
-.le-app .le-bar {
-  position: relative;
-  display: flex;
-  height: 30px;
-  border: 1px solid var(--le-ledger-line);
-  border-radius: 6px;
-  background: var(--le-ledger);
-}
-.le-app .le-bar-seg { height: 100%; transition: width 0.45s ease; }
-.le-app .le-bar-seg:first-child { border-radius: 5px 0 0 5px; }
-.le-app .le-bar-seg.is-existing { background: var(--le-ink-soft); }
-.le-app .le-bar-seg.is-new { background: var(--le-green); }
-.le-app .le-bar-seg.is-new.is-over { background: var(--le-stamp); }
+
+/* gauge + pay bar */
+.le-app .le-bar-block { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin: 1.25rem 0; }
+.le-app .le-bar-block[hidden] { display: none; }
+.le-app .le-gauge { flex: none; width: 168px; height: 168px; }
+.le-app .le-gauge-track { fill: none; stroke: #e3eef0; stroke-width: 14; }
+.le-app .le-gauge-seg { fill: none; stroke-width: 14; transition: stroke-dasharray 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), stroke-dashoffset 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.le-app .le-gauge-seg.is-existing { stroke: var(--le-existing); }
+.le-app .le-gauge-seg.is-new { stroke: var(--le-navy); }
+.le-app .le-gauge-seg.is-new.is-over { stroke: var(--le-rose); }
+.le-app .le-gauge-seg.is-room { stroke: var(--le-teal); stroke-opacity: 0.55; }
+.le-app .le-gauge-limit { fill: none; stroke: var(--le-ink); stroke-width: 18; }
+.le-app .le-gauge-pct { font: 700 26px "DM Sans", system-ui, sans-serif; fill: var(--le-ink); }
+.le-app .le-gauge-cap { font: 500 10.5px "DM Sans", system-ui, sans-serif; fill: var(--le-muted); }
+.le-app .le-bar-main { flex: 1 1 14rem; min-width: 0; }
+.le-app .le-bar-title { margin: 0 0 1.5rem; font-size: 0.875rem; font-weight: 600; color: var(--le-ink); }
+.le-app .le-bar { position: relative; display: flex; height: 16px; border-radius: 999px; background: #e3eef0; }
+.le-app .le-bar-seg { height: 100%; transition: width 0.5s ease; }
+.le-app .le-bar-seg:first-child { border-radius: 999px 0 0 999px; }
+.le-app .le-bar-seg.is-existing { background: var(--le-existing); }
+.le-app .le-bar-seg.is-new { background: var(--le-navy); }
+.le-app .le-bar-seg.is-new.is-over { background: var(--le-rose); }
 .le-app .le-bar-seg.is-room,
 .le-app .le-bar-legend .is-room .le-swatch {
-  background: repeating-linear-gradient(135deg, rgba(47, 107, 79, 0.45) 0 5px, rgba(47, 107, 79, 0.12) 5px 10px);
+  background: repeating-linear-gradient(135deg, rgba(27, 138, 150, 0.7) 0 5px, rgba(27, 138, 150, 0.3) 5px 10px);
 }
-.le-app .le-bar-limit { position: absolute; top: -7px; bottom: -7px; width: 0; border-left: 2px dashed var(--le-ink); }
+.le-app .le-bar-limit { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px solid var(--le-ink); }
 .le-app .le-bar-limit span {
   position: absolute;
   bottom: 100%;
   left: 0;
-  padding-bottom: 1px;
+  padding-bottom: 2px;
   transform: translateX(-50%);
   font-size: 0.75rem;
   font-weight: 700;
   white-space: nowrap;
 }
-.le-app .le-bar-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.1rem;
-  margin: 0.6rem 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--le-ink-soft);
-  font-size: 0.8125rem;
-}
-.le-app .le-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.35rem; border-radius: 3px; vertical-align: -1px; }
-.le-app .le-bar-legend .is-existing .le-swatch { background: var(--le-ink-soft); }
-.le-app .le-bar-legend .is-new .le-swatch { background: var(--le-green); }
-.le-app .le-bar-legend .is-new.is-over .le-swatch { background: var(--le-stamp); }
-.le-app .le-bar-legend .is-rest .le-swatch { background: var(--le-ledger); border: 1px solid var(--le-ledger-line); }
+.le-app .le-bar-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin: 0.75rem 0 0; padding: 0; list-style: none; color: var(--le-ink-soft); font-size: 0.8125rem; }
+.le-app .le-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; margin-right: 0.35rem; border-radius: 3px; vertical-align: -1px; }
+.le-app .le-bar-legend .is-existing .le-swatch { background: var(--le-existing); }
+.le-app .le-bar-legend .is-new .le-swatch { background: var(--le-navy); }
+.le-app .le-bar-legend .is-new.is-over .le-swatch { background: var(--le-rose); }
+.le-app .le-bar-legend .is-rest .le-swatch { background: #e3eef0; border: 1px solid #c7dadd; }
 
-.le-app .le-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+/* key numbers */
+.le-app .le-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
 .le-app .le-numbers[hidden] { display: none; }
-.le-app .le-number { padding: 0.6rem 0.75rem; border: 1px solid var(--le-ledger-line); border-radius: 8px; background: var(--le-paper); }
-.le-app .le-number dt { font-size: 0.8125rem; font-weight: 400; color: var(--le-muted); }
-.le-app .le-number dd { margin: 0; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.le-app .le-number-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--le-muted); }
+.le-app .le-number { padding: 0.75rem 0.9rem; border: 1px solid var(--le-line); border-radius: 12px; background: var(--le-bg); }
+.le-app .le-number:first-child { background: var(--le-navy-tint); border-color: var(--le-navy-line); }
+.le-app .le-number:first-child dd { color: var(--le-navy-dark); }
+.le-app .le-number dt { font-size: 0.75rem; font-weight: 500; color: var(--le-muted); }
+.le-app .le-number dd { margin: 0.1rem 0 0; font-family: "DM Sans", system-ui, sans-serif; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-app .le-number-sub { display: block; font-family: "DM Sans", system-ui, sans-serif; font-size: 0.75rem; font-weight: 400; color: var(--le-muted); }
 
-.le-app .le-explain { margin: 1rem 0; padding: 0.15rem 0 0.15rem 1rem; border-left: 3px solid var(--le-green); }
-.le-app .le-explain-tag {
-  margin: 0 0 0.35rem;
-  color: var(--le-muted);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+/* largest loan by term: pills */
+.le-app .le-terms { margin: 1.25rem 0 0.5rem; }
+.le-app .le-terms[hidden] { display: none; }
+.le-app .le-term-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.le-app .le-term-pill {
+  min-width: 4.75rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--le-navy-line);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--le-navy);
+  font: 600 0.875rem "DM Sans", system-ui, sans-serif;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
 }
-.le-app .le-explain-tag.is-ai { color: #0f5f55; }
-.le-app .le-explain-text { max-width: 70ch; margin: 0 0 0.5rem; }
+.le-app .le-term-pill:hover { background: var(--le-navy-tint); }
+.le-app .le-term-pill[aria-pressed="true"] { background: var(--le-navy); border-color: var(--le-navy); color: #ffffff; }
+.le-app .le-term-pill:active { transform: scale(0.97); }
+.le-app .le-term-pill:focus-visible { outline: 3px solid var(--le-teal); outline-offset: 2px; }
+.le-app .le-term-pick { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin: 0.85rem 0 0; padding: 0.9rem 1rem; border-radius: 12px; background: var(--le-navy-tint); }
+.le-app .le-term-amount { font-family: "DM Sans", system-ui, sans-serif; font-size: 1.75rem; font-weight: 700; color: var(--le-navy-dark); font-variant-numeric: tabular-nums; }
+.le-app .le-term-detail { color: var(--le-ink-soft); font-size: 0.875rem; }
+
+.le-app .le-explain { margin: 1rem 0; padding: 0.9rem 1rem; border-radius: 12px; background: var(--le-teal-tint); }
+.le-app .le-explain-tag { margin: 0 0 0.35rem; color: var(--le-muted); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.le-app .le-explain-tag.is-ai { color: var(--le-teal-text); }
+.le-app .le-explain-text { max-width: 70ch; margin: 0 0 0.5rem; line-height: 1.55; }
 .le-app .le-explain-source { margin: 0; color: var(--le-muted); font-size: 0.8125rem; }
-.le-app .le-explain-note { margin: 0.35rem 0 0; color: #6b5100; font-size: 0.8125rem; }
+.le-app .le-explain-note { margin: 0.35rem 0 0; color: var(--le-amber-text); font-size: 0.8125rem; }
 
-.le-app .le-h4 { margin: 1.25rem 0 0.5rem; font-size: 1rem; font-weight: 700; }
+.le-app .le-h4 { margin: 1.25rem 0 0.6rem; font-size: 0.9375rem; font-weight: 700; }
 
-/* loan types (CPFI 3.17): one card each */
-.le-app .le-level-line { margin: 0.35rem 0 0; color: #7a5d00; font-size: 0.875rem; }
-.le-app .le-products { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; margin: 1rem 0 0.25rem; }
+/* loan types (CPFI 3.17): one card each, with a peach tag */
+.le-app .le-level-line { margin: 0.35rem 0 0; color: var(--le-amber-text); font-size: 0.875rem; }
+.le-app .le-products { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem; margin: 1rem 0 0.25rem; }
 .le-app .le-products[hidden] { display: none; }
-.le-app .le-product { display: flex; flex-direction: column; padding: 0.85rem 1rem; border: 1px solid var(--le-ledger-line); border-radius: 10px; background: #fff; }
-.le-app .le-product.is-available { border-color: #9cc5ae; box-shadow: inset 4px 0 0 var(--le-green); }
-.le-app .le-product.is-unavailable { background: #f7f8f9; }
-.le-app .le-product-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
-.le-app .le-product-name { margin: 0; font-size: 1rem; font-weight: 700; }
-.le-app .le-product-tag { color: var(--le-green); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
-.le-app .le-product.is-unavailable .le-product-tag { color: var(--le-stamp); }
-.le-app .le-product-amount { margin: 0.35rem 0 0.15rem; font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-app .le-product { display: flex; flex-direction: column; padding: 0.9rem 1rem; border: 1px solid var(--le-line); border-radius: 14px; background: #ffffff; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.le-app .le-product:hover { transform: translateY(-2px); box-shadow: var(--le-shadow); }
+.le-app .le-product.is-available { border-color: #b5dcc3; box-shadow: inset 0 3px 0 var(--le-green); }
+.le-app .le-product.is-unavailable { background: var(--le-bg); }
+.le-app .le-product-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.75rem; }
+.le-app .le-product-name {
+  margin: 0;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--le-peach-tint);
+  color: var(--le-peach-text);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.le-app .le-product-tag { color: var(--le-green-text); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.le-app .le-product.is-unavailable .le-product-tag { color: var(--le-rose-text); }
+.le-app .le-product-amount { margin: 0.5rem 0 0.15rem; font-family: "DM Sans", system-ui, sans-serif; font-size: 1.5rem; font-weight: 700; color: var(--le-navy-dark); font-variant-numeric: tabular-nums; }
 .le-app .le-product-amount.is-none { font-size: 1.125rem; color: var(--le-ink-soft); }
 .le-app .le-product-sub { margin: 0; color: var(--le-ink-soft); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-.le-app .le-product-limit { margin: 0.4rem 0 0; font-size: 0.8125rem; font-weight: 700; color: var(--le-ink); }
+.le-app .le-product-limit { margin: 0.4rem 0 0; font-size: 0.8125rem; font-weight: 600; color: var(--le-ink); }
 .le-app .le-product-conditions { margin: 0.6rem 0 0.35rem; font-size: 0.8125rem; }
-.le-app .le-product-conditions summary { color: var(--le-ink-soft); font-weight: 700; cursor: pointer; }
+.le-app .le-product-conditions summary { color: var(--le-teal-text); font-weight: 600; cursor: pointer; }
 .le-app .le-product-conditions ul { margin: 0.35rem 0 0; padding-left: 1.1rem; color: var(--le-ink-soft); }
 .le-app .le-product-conditions li { margin-bottom: 0.2rem; }
 .le-app .le-product .le-explain-source { margin-top: auto; padding-top: 0.25rem; }
-.le-app .le-products-note { grid-column: 1 / -1; margin: 0; color: #7a4300; font-size: 0.875rem; }
+.le-app .le-products-note { grid-column: 1 / -1; margin: 0; color: var(--le-amber-text); font-size: 0.875rem; }
+
+.le-app .le-checks { margin-top: 1rem; padding: 0.9rem 1rem; border-radius: 12px; background: var(--le-amber-tint); color: var(--le-amber-text); }
+.le-app .le-checks[hidden] { display: none; }
+.le-app .le-checks .le-h4 { margin-top: 0; color: var(--le-amber-text); }
 .le-app .le-checks ul { margin: 0; padding-left: 1.1rem; }
 .le-app .le-checks li { margin-bottom: 0.35rem; }
-.le-app .le-go { margin-left: 0.25rem; padding: 0 0.25rem; vertical-align: baseline; color: var(--le-ink); }
-.le-app .le-largest summary { margin: 1.25rem 0 0.5rem; font-weight: 700; cursor: pointer; }
-.le-app .le-final {
-  margin: 1.25rem 0 0;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--le-ledger-line);
-  color: var(--le-muted);
-  font-size: 0.8125rem;
-}
+.le-app .le-go { margin-left: 0.25rem; padding: 0 0.25rem; min-height: 0; vertical-align: baseline; color: var(--le-navy); }
+.le-app .le-largest summary { margin: 1rem 0 0.5rem; color: var(--le-teal-text); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.le-app .le-final { margin: 1.25rem 0 0; padding-top: 0.75rem; border-top: 1px solid var(--le-line); color: var(--le-muted); font-size: 0.8125rem; }
 
-.le-app .le-ask { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--le-ledger-line); }
-.le-app .le-ask-title { margin: 0 0 0.6rem; font-size: 1.0625rem; font-weight: 700; }
-.le-app .le-answer { margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: 8px; background: var(--le-ledger); }
+.le-app .le-ask { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--le-line); }
+.le-app .le-ask-title { margin: 0 0 0.6rem; font-size: 1rem; font-weight: 700; }
+.le-app .le-ask .input-group > .form-control { border-radius: 10px 0 0 10px; }
+.le-app .le-ask .input-group > .btn { border-radius: 0 10px 10px 0; }
+.le-app .le-answer { margin-top: 0.75rem; padding: 0.85rem 1rem; border-radius: 12px; background: var(--le-teal-tint); }
 .le-app .le-answer-text { margin: 0 0 0.35rem; white-space: pre-line; }
+
+/* ---- outlined style, shared with Tuni's page on the Employee Portal ----
+   Big surfaces (upload, form sections, the verdict) get Tuni's starter-card look: a 2px near-black outline,
+   round corners and a solid shadow underneath. Buttons get the same and press down when clicked.
+   Smaller pieces inside (count tiles, numbers, loan types, term pills) use the lighter teal-outlined chip
+   style, so the page doesn't get heavy. */
+.le-app { --le-outline: #111418; }
+.le-app .le-panel,
+.le-app .le-section,
+.le-app .le-assess {
+  border: 2px solid var(--le-outline);
+  border-radius: 22px;
+  box-shadow: 0 5px 0 var(--le-outline);
+}
+.le-app .le-col-main { padding-bottom: 6px; }
+@media (min-width: 1200px) { .le-app .le-col-side { padding: 0 4px 8px; border-radius: 26px; } }
+
+.le-app .le-btn-primary,
+.le-app .le-btn-quiet {
+  --bs-btn-border-width: 2px;
+  --bs-btn-border-color: var(--le-outline);
+  --bs-btn-hover-border-color: var(--le-outline);
+  --bs-btn-active-border-color: var(--le-outline);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--le-outline);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.le-app .le-btn-primary:hover:not(:disabled),
+.le-app .le-btn-quiet:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 0 var(--le-outline); }
+.le-app .le-btn-primary:active:not(:disabled),
+.le-app .le-btn-quiet:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 var(--le-outline); }
+.le-app .le-btn-primary:disabled { --bs-btn-disabled-border-color: #8fb8bd; box-shadow: 0 4px 0 #8fb8bd; }
+.le-app .le-btn-quiet { --bs-btn-color: var(--le-ink); --bs-btn-hover-color: var(--le-ink); }
+.le-app .btn-sm.le-btn-quiet { box-shadow: 0 3px 0 var(--le-outline); }
+.le-app .le-ask .input-group > .btn { box-shadow: none; transform: none; }
+.le-app .le-ask .input-group > .form-control { border: 2px solid var(--le-outline); }
+
+/* the drop zone: a dashed teal frame on the white card */
+.le-app .le-drop { border: 2px dashed var(--le-navy-line); border-radius: 16px; background: var(--le-bg); }
+.le-app .le-drop:hover,
+.le-app .le-drop.is-over { border-color: var(--le-teal); background: var(--le-teal-tint); }
+.le-app .le-drop-icon { border: 2px solid var(--le-outline); box-shadow: 0 3px 0 var(--le-outline); }
+
+/* small pieces: chip style */
+.le-app .le-stat,
+.le-app .le-number,
+.le-app .le-product,
+.le-app .le-conf { border: 1.5px solid var(--le-navy-line); border-radius: 16px; }
+.le-app .le-stat { background: var(--le-card); }
+.le-app .le-stat.is-review { border-color: var(--le-amber); }
+.le-app .le-stat.is-review.is-done { border-color: var(--le-green); }
+.le-app .le-number:first-child { border: 2px solid var(--le-outline); background: var(--le-navy); box-shadow: 0 4px 0 var(--le-outline); }
+.le-app .le-number:first-child dt,
+.le-app .le-number:first-child dd,
+.le-app .le-number:first-child .le-number-sub { color: #ffffff; }
+.le-app .le-product.is-available { border: 2px solid var(--le-outline); box-shadow: 0 4px 0 var(--le-outline); }
+.le-app .le-product:hover { transform: translateY(-2px); }
+
+.le-app .le-term-pill {
+  border: 1.5px solid var(--le-navy-line);
+  border-radius: 999px;
+  color: var(--le-ink);
+}
+.le-app .le-term-pill:hover { background: var(--le-teal-tint); border-color: var(--le-teal); }
+.le-app .le-term-pill[aria-pressed="true"] {
+  border: 2px solid var(--le-outline);
+  background: var(--le-teal);
+  color: #ffffff;
+  box-shadow: 0 3px 0 var(--le-outline);
+}
+.le-app .le-term-pick { border: 1.5px solid var(--le-navy-line); background: var(--le-card); }
+.le-app .le-term-amount { color: var(--le-ink); }
+
+.le-app .le-stamp { border: 2px solid currentColor; }
 
 @media (max-width: 575.98px) {
   .le-app .le-assess { padding: 1rem; }
+  .le-app .le-section { padding: 1rem; }
   .le-app .le-conf { padding: 0.85rem; }
   .le-app .le-conf-row { grid-template-columns: 1fr; }
-  .le-app .le-verdict { padding: 1rem; }
+  .le-app .le-gauge { width: 136px; height: 136px; }
   .le-app .le-numbers { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
-  .le-app .le-number dd { font-size: 1.0625rem; }
+  .le-app .le-number dd { font-size: 1.125rem; }
+
+  /* phones: tighter cards, and no empty space kept for hints that haven't appeared */
+  .le-app .le-intro { margin-bottom: 1.25rem; }
+  .le-app .le-lede { font-size: 1rem; }
+  .le-app .le-layout,
+  .le-app .le-col-main { gap: 1rem; }
+  .le-app .le-panel { padding: 1rem; }
+  .le-app .le-panel,
+  .le-app .le-section,
+  .le-app .le-assess { border-radius: 18px; box-shadow: 0 4px 0 var(--le-outline); }
+  .le-app .le-drop { padding: 1rem; gap: 0.85rem; }
+  .le-app .le-drop-icon { width: 2.75rem; height: 2.75rem; }
+  .le-app .le-hint:empty { min-height: 0; margin-top: 0; }
+  .le-app .le-stat { padding: 0.6rem 0.7rem; }
+  .le-app .le-stat strong { font-size: 1.5rem; }
+  .le-app .le-bar-block { justify-content: center; }
+  .le-app .le-bar-main { flex: 1 1 100%; }
+
+  /* iPhones zoom into any field with text under 16px; keep every field at 16px so they don't */
+  .le-app .form-control,
+  .le-app .form-select { font-size: 16px; }
+
+  /* the loan tables become one small card per row: the name on top, its fields labelled underneath */
+  .le-app .le-stack,
+  .le-app .le-stack tbody,
+  .le-app .le-stack tr,
+  .le-app .le-stack th,
+  .le-app .le-stack td { display: block; }
+  .le-app .le-stack thead {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .le-app .le-stack tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem 0.6rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid #eaf2f3;
+  }
+  .le-app .le-stack tbody tr:last-child { border-bottom: 0; }
+  .le-app .le-stack tbody tr > * { padding: 0; border: 0; background: transparent; }
+  .le-app .le-stack th[scope="row"] { grid-column: 1 / -1; min-width: 0; }
+  .le-app .le-stack td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.2rem;
+    color: var(--le-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .le-app .le-stack .form-control,
+  .le-app .le-stack .form-select { min-width: 0; width: 100%; }
+  /* other deductions: the label takes the full row, then category, amount and Remove */
+  .le-app .le-stack-other tbody tr { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: end; }
+  .le-app .le-stack-other td[data-label="Label on the payslip"],
+  .le-app .le-stack .le-empty-row td { grid-column: 1 / -1; }
+}
+
+/* phones on their side and the narrowest phones (320px) */
+@media (max-width: 359.98px) {
+  .le-app .le-title { font-size: 1.5rem; }
+  .le-app .le-review { gap: 0.5rem; }
+  .le-app .le-stat span { font-size: 0.75rem; }
+  .le-app .le-stack tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .le-app .le-stack td[data-label="Has loan"] { grid-column: 1 / -1; }
+  .le-app .le-stack-other tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .le-app .le-stack-other td[data-label="Category"] { grid-column: 1 / -1; }
+}
+
+/* touch screens: no hover lift, so a tapped button doesn't stay raised */
+@media (hover: none) {
+  .le-app .le-btn-primary:hover:not(:disabled),
+  .le-app .le-btn-quiet:hover:not(:disabled) { transform: none; box-shadow: 0 4px 0 var(--le-outline); }
+  .le-app .btn-sm.le-btn-quiet:hover:not(:disabled) { box-shadow: 0 3px 0 var(--le-outline); }
+  .le-app .le-product:hover { transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .le-app .le-input.le-low.le-swipe { animation: none; }
-  .le-app .le-drop { transition: none; }
-  .le-app .le-bar-seg { transition: none; }
-  .le-app .le-conf-fill { transition: none; }
+  .le-app .le-input.le-low.le-swipe,
+  .le-app .le-verdict { animation: none; }
+  .le-app .le-drop,
+  .le-app .le-bar-seg,
+  .le-app .le-gauge-seg,
+  .le-app .le-conf-fill,
+  .le-app .le-product,
+  .le-app .le-term-pill,
+  .le-app .le-btn-primary,
+  .le-app .le-btn-quiet { transition: none; }
+  .le-app .le-btn-primary:hover:not(:disabled), .le-app .le-btn-quiet:hover:not(:disabled),
+  .le-app .le-btn-primary:active:not(:disabled), .le-app .le-btn-quiet:active:not(:disabled) { transform: none; }
 }

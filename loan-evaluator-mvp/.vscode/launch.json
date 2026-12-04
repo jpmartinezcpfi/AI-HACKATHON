@@ -10,6 +10,22 @@
       "env": { "FLASK_APP": "wsgi.py" },
       "jinja": true,
       "justMyCode": true
+    },
+    {
+      "name": "Flask: employee portal (Tuni)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "flask",
+      "args": ["run", "--debug", "--no-debugger", "--no-reload", "--port", "5001"],
+      "env": { "FLASK_APP": "employee_wsgi.py" },
+      "jinja": true,
+      "justMyCode": true
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Both portals",
+      "configurations": ["Flask: loan evaluator", "Flask: employee portal (Tuni)"]
     }
   ]
 }

@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from hr_app.config import Config  # noqa: E402  (loads .env)
+from employee_app.config import Config  # noqa: E402  (loads .env)
 from policy_chat.chat_ai import build_chat_client  # noqa: E402
 from policy_chat.errors import PolicyChatError  # noqa: E402
 from policy_chat.prompt import build_system_prompt  # noqa: E402

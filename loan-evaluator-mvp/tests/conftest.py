@@ -149,3 +149,23 @@ class GeminiMock:
     def modes(self) -> list[str]:
         return ["schema" if "responseJsonSchema" in self.body(i).get("generationConfig", {}) else "plain"
                 for i in range(len(self.requests))]
+
+
+@pytest.fixture
+def employee_app():
+    """The Employee Portal app (Tuni) with test settings. Tests put a fake chat client in app.extensions."""
+    from employee_app import create_app
+    from employee_app.config import Config as EmployeeConfig
+
+    class TestConfig(EmployeeConfig):
+        TESTING = True
+        AI_PROVIDER = "gemini"
+        GEMINI_API_KEY = ""
+        ANTHROPIC_API_KEY = ""
+
+    return create_app(TestConfig)
+
+
+@pytest.fixture
+def employee_client(employee_app):
+    return employee_app.test_client()

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sign in · {{ portal.name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+  <style>
+    /* Sign-in page for both portals (the words come from app.config["PORTAL"]). Left: Tuni on a teal panel. Right: the sign-in card, in the
+       portals' outlined style (near-black outline, solid shadow). Century Pacific teal, white, near-black. */
+    :root {
+      --teal: #167a85; --teal-logo: #1b8a96; --teal-dark: #0f5a62; --teal-tint: #e2f2f3; --teal-line: #9fd0d5;
+      --ink: #111418; --ink-soft: #3f4a50; --muted: #5b666c; --yellow: #ffd84d; --yellow-tint: #fff3c4;
+      --bg: #f3f9f9; --error: #9b1c1c; --error-tint: #fde4e4;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: "DM Sans", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+    .lg { display: flex; flex-wrap: wrap; min-height: 100vh; }
+
+    /* left: Tuni's panel */
+    .lg-side {
+      position: relative; overflow: hidden; flex: 1 1 520px; max-width: 760px; min-height: 100vh;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 48px 56px;
+      color: #fff; background-color: var(--teal);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23ffffff' stroke-opacity='.10' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 44c12-14 34-14 46 0-12 14-34 14-46 0zm46 0 12-9v18z'/%3E%3Ccircle cx='134' cy='34' r='11'/%3E%3Cpath d='M134 28v12M130 31h6a3 3 0 0 1 0 6h-6'/%3E%3Cpath d='m118 118 5 10 11 1-8 7 2 11-10-6-10 6 2-11-8-7 11-1z'/%3E%3Cpath d='M34 128h24M46 116v24'/%3E%3Cpath d='M88 76c6-6 14-6 20 0'/%3E%3C/svg%3E");
+    }
+    .lg-brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+    .lg-mark { width: 42px; height: 42px; border-radius: 12px; background: #fff; color: var(--teal); border: 2px solid var(--ink);
+               box-shadow: 0 3px 0 var(--ink); display: flex; align-items: center; justify-content: center; }
+    .lg-hello { display: flex; align-items: flex-end; gap: 16px; }
+    .lg-tuni { flex: none; width: 128px; height: 128px; padding: 8px; border-radius: 50%; background: #fff;
+               border: 3px solid var(--ink); box-shadow: 0 6px 0 var(--ink); animation: lg-bob 3.4s ease-in-out infinite; }
+    @keyframes lg-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+    .lg-bubble { position: relative; margin: 0 0 56px; max-width: 300px; padding: 14px 18px; border-radius: 20px 20px 20px 6px;
+                 background: #fff; color: var(--ink); border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink); font-size: 16px; line-height: 1.45; }
+    .lg-bubble strong { color: var(--teal-dark); }
+    .lg-headline { margin: 0; font-size: clamp(2.5rem, 1.8rem + 2.6vw, 4rem); font-weight: 700; line-height: 1.02; letter-spacing: -0.03em; }
+    .lg-headline span { color: var(--yellow); }
+    .lg-lede { margin: 14px 0 0; max-width: 34ch; font-size: 17px; line-height: 1.5; color: #dff1f2; }
+    .lg-qs { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 0; padding: 0; list-style: none; }
+    .lg-qs li { padding: 12px 18px; border-radius: 16px; border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+                font-weight: 700; font-size: 15px; color: var(--ink); animation: lg-float 5s ease-in-out infinite; }
+    .lg-qs li:nth-child(1) { background: #fff; transform: rotate(-2deg); }
+    .lg-qs li:nth-child(2) { background: var(--yellow-tint); animation-delay: -1.6s; transform: rotate(1.5deg); }
+    .lg-qs li:nth-child(3) { background: var(--teal-tint); animation-delay: -3.2s; transform: rotate(-1deg); }
+    @keyframes lg-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+    .lg-foot { margin: 0; font-size: 13px; color: #cfe6e8; }
+
+    /* right: the sign-in card */
+    .lg-main {
+      flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 48px 24px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%231b8a96' stroke-opacity='.07' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 44c12-14 34-14 46 0-12 14-34 14-46 0zm46 0 12-9v18z'/%3E%3Ccircle cx='134' cy='34' r='11'/%3E%3Cpath d='m118 118 5 10 11 1-8 7 2 11-10-6-10 6 2-11-8-7 11-1z'/%3E%3C/svg%3E");
+    }
+    .lg-box { width: 100%; max-width: 460px; }
+    .lg-title { margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.025em; }
+    .lg-sub { margin: 6px 0 26px; font-size: 17px; color: var(--ink-soft); }
+    .lg-card { padding: 28px; border-radius: 24px; background: #fff; border: 2px solid var(--ink); box-shadow: 0 6px 0 var(--ink); }
+    .lg-btn {
+      display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 20px;
+      border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink); font: 700 16px "DM Sans", system-ui, sans-serif;
+      text-decoration: none; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, background-color .15s ease;
+    }
+    .lg-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--ink); }
+    .lg-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+    .lg-btn:focus-visible, .lg-input:focus-visible, .lg-eye:focus-visible { outline: 3px solid var(--teal-logo); outline-offset: 3px; }
+    .lg-ms { background: #fff; color: var(--ink); }
+    .lg-ms:hover { background: var(--teal-tint); color: var(--ink); }
+    .lg-go { margin-top: 22px; background: var(--teal); color: #fff; }
+    .lg-go:hover { background: var(--teal-dark); }
+    .lg-or { display: flex; align-items: center; gap: 14px; margin: 24px 0 18px; color: var(--muted); font-size: 12.5px; font-weight: 700; letter-spacing: .08em; }
+    .lg-or::before, .lg-or::after { content: ""; flex: 1; height: 1px; background: #d6e6e8; }
+    .lg-field + .lg-field { margin-top: 16px; }
+    .lg-label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 700; }
+    .lg-wrap { position: relative; }
+    .lg-input { width: 100%; min-height: 52px; padding: 0 16px; border: 1.5px solid #b9cfd2; border-radius: 12px; background: #fff;
+                font: 500 16px "DM Sans", system-ui, sans-serif; color: var(--ink); transition: border-color .15s ease, box-shadow .15s ease; }
+    .lg-input::placeholder { color: #7b868b; }
+    .lg-input:focus { border-color: var(--teal); box-shadow: 0 0 0 4px var(--teal-tint); outline: none; }
+    .lg-input[aria-invalid="true"] { border-color: var(--error); background: #fffafa; }
+    .lg-wrap .lg-input { padding-right: 56px; }
+    .lg-eye { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); width: 44px; height: 44px; border: 0; border-radius: 10px;
+              background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .lg-eye:hover { background: var(--teal-tint); color: var(--teal-dark); }
+    .lg-eye .is-off { display: none; }
+    .lg-eye[aria-pressed="true"] .is-on { display: none; }
+    .lg-eye[aria-pressed="true"] .is-off { display: block; }
+    .lg-error { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: 14px; font-weight: 500; color: var(--error); }
+    .lg-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 22px 0 0; font-size: 13.5px; color: var(--muted); }
+    .lg-note svg { color: var(--teal-logo); flex: none; }
+
+    /* the browser bar on phones changes the height; dvh follows it */
+    body, .lg { min-height: 100dvh; }
+
+    /* tablets and phones: Tuni's panel becomes a banner above the sign-in card, with a small Tuni */
+    @media (max-width: 900px) {
+      .lg-side { max-width: none; min-height: 0; padding: 28px max(24px, env(safe-area-inset-right)) 32px max(24px, env(safe-area-inset-left)); gap: 20px; }
+      .lg-hello { align-items: center; gap: 12px; margin-bottom: 18px; }
+      .lg-tuni { width: 72px; height: 72px; padding: 5px; box-shadow: 0 4px 0 var(--ink); }
+      .lg-bubble { margin: 0; max-width: 360px; padding: 10px 14px; font-size: 14.5px; }
+      .lg-qs { display: none; }
+      .lg-headline { font-size: 2.25rem; }
+      .lg-main { padding: 32px max(16px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+      .lg-card { padding: 22px; }
+    }
+    /* phones: keep the sign-in card near the top of the screen */
+    @media (max-width: 575.98px) {
+      .lg-side { padding-top: 20px; padding-bottom: 22px; gap: 14px; }
+      .lg-brand { font-size: 18px; }
+      .lg-mark { width: 38px; height: 38px; }
+      .lg-tuni { width: 60px; height: 60px; padding: 4px; }
+      .lg-bubble { font-size: 14px; line-height: 1.4; }
+      .lg-headline { font-size: 1.875rem; }
+      .lg-headline br { display: none; }
+      .lg-headline span { margin-left: 0.25em; }
+      .lg-lede, .lg-foot { display: none; }
+      .lg-main { justify-content: flex-start; padding-top: 24px; }
+      .lg-title { font-size: 32px; }
+      .lg-sub { margin-bottom: 18px; font-size: 16px; }
+      .lg-card { padding: 18px; border-radius: 20px; box-shadow: 0 5px 0 var(--ink); }
+      .lg-btn { min-height: 52px; }
+      .lg-or { margin: 18px 0 14px; }
+    }
+    /* the narrowest phones (320px) */
+    @media (max-width: 359.98px) {
+      .lg-bubble { font-size: 13px; }
+      .lg-headline { font-size: 1.625rem; }
+      .lg-card { padding: 16px; }
+      .lg-ms { gap: 8px; font-size: 15px; }
+    }
+    /* phones on their side: no Tuni, so the form isn't pushed off the short screen */
+    @media (max-height: 500px) and (orientation: landscape) {
+      .lg-hello { display: none; }
+      .lg-side { padding-top: 16px; padding-bottom: 18px; }
+    }
+    /* ---- Employee Portal: the playful look. A soft-yellow panel (the "Who can apply?" yellow) with the fish
+       doodles in gold, a big Tuni between two tilted questions, and pill-shaped buttons and fields. ---- */
+    .lg-playful .lg-side {
+      color: var(--ink); background-color: var(--yellow-tint);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' fill='none' stroke='%23b8860b' stroke-opacity='.22' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 44c12-14 34-14 46 0-12 14-34 14-46 0zm46 0 12-9v18z'/%3E%3Ccircle cx='134' cy='34' r='11'/%3E%3Cpath d='M134 28v12M130 31h6a3 3 0 0 1 0 6h-6'/%3E%3Cpath d='m118 118 5 10 11 1-8 7 2 11-10-6-10 6 2-11-8-7 11-1z'/%3E%3Cpath d='M34 128h24M46 116v24'/%3E%3Cpath d='M88 76c6-6 14-6 20 0'/%3E%3C/svg%3E");
+    }
+    .lg-playful .lg-mark:not(.lg-logo) { background: var(--teal); color: #fff; }
+    .lg-logo { background: #fff; color: var(--teal); }  /* white tile on both portals */
+    .lg-logo svg { display: block; }
+    /* the portal's name: an outlined pill above "Sign in to chat" */
+    .lg-portal { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 5px 14px 5px 5px;
+                 border: 2px solid var(--ink); border-radius: 999px; background: #fff; box-shadow: 0 3px 0 var(--ink);
+                 font-size: 14px; font-weight: 700; }
+    .lg-portal-icon { width: 28px; height: 28px; border-radius: 50%; background: var(--teal); color: #fff;
+                      display: flex; align-items: center; justify-content: center; }
+    .lg-playful .lg-foot { color: var(--ink-soft); }
+    .lg-meet { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+    .lg-tuni-big { width: 200px; height: 200px; padding: 12px; box-shadow: 0 8px 0 var(--ink); }
+    .lg-chip { padding: 10px 18px; border-radius: 16px; border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+               font-weight: 700; font-size: 16px; animation: lg-float 5s ease-in-out infinite; }
+    .lg-chip.is-white { background: #fff; color: var(--ink); transform: rotate(-4deg); }
+    .lg-chip.is-teal { background: var(--teal); color: #fff; transform: rotate(3deg); animation-delay: -2.5s; }
+    .lg-meet-title { margin: 10px 0 0; font-size: clamp(2.25rem, 1.7rem + 1.8vw, 3.25rem); font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; }
+    .lg-meet-sub { margin: 0; max-width: 32ch; font-size: 17px; line-height: 1.5; color: var(--ink-soft); }
+    .lg-playful .lg-card { border-radius: 28px; }
+    .lg-playful .lg-btn, .lg-playful .lg-input { border-radius: 999px; }
+    .lg-playful .lg-input { padding-left: 20px; }
+    .lg-playful .lg-eye { border-radius: 999px; }
+    @media (max-width: 900px) {
+      .lg-meet { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; row-gap: 2px; align-items: center; text-align: left; }
+      .lg-meet .lg-chip { display: none; }
+      .lg-tuni-big { grid-row: 1 / span 2; width: 88px; height: 88px; padding: 6px; box-shadow: 0 5px 0 var(--ink); }
+      .lg-meet-title { margin: 0; font-size: 2rem; align-self: end; }
+      .lg-meet-sub { align-self: start; font-size: 15px; }
+    }
+    @media (max-width: 575.98px) {
+      .lg-tuni-big { width: 68px; height: 68px; padding: 4px; }
+      .lg-meet-title { font-size: 1.625rem; }
+      .lg-meet-sub { font-size: 13.5px; line-height: 1.4; }
+    }
+    @media (max-height: 500px) and (orientation: landscape) {
+      .lg-tuni-big { width: 56px; height: 56px; }
+      .lg-meet-sub { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lg-chip { animation: none; }
+    }
+    /* touch screens: no hover lift, so a tapped button doesn't stay raised */
+    @media (hover: none) {
+      .lg-btn:hover { transform: none; box-shadow: 0 4px 0 var(--ink); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lg-tuni, .lg-qs li { animation: none; }
+      .lg-btn, .lg-input { transition: none; }
+      .lg-btn:hover, .lg-btn:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+{% set avatar = url_for('portal_shell.static', filename='portal_shell/tuni.svg') %}
+{% set playful = portal.look == "playful" %}
+<div class="lg{% if playful %} lg-playful{% endif %}">
+  <aside class="lg-side" aria-label="About the {{ portal.name }}">
+    <div class="lg-brand">
+      {#- Loan Evaluator logo: a gold coin with a check, on the teal tile: "loans, checked". -#}
+      <span class="lg-mark lg-logo" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5" fill="#ffd84d" stroke="#111418" stroke-width="1.8"/><path d="m8.4 12.3 2.5 2.5 4.8-5.2" stroke="#111418" stroke-width="2.2"/></svg>
+      </span>
+      <span>Loan Evaluator</span>
+    </div>
+
+    {% if playful %}
+    {#- Employee Portal: Tuni front and centre, two questions tilted around it, like the start of a chat. -#}
+    <div class="lg-meet">
+      <span class="lg-chip is-white" aria-hidden="true">{{ portal.chips[0] }}</span>
+      <img class="lg-tuni lg-tuni-big" src="{{ avatar }}" alt="Tuni, the loan policy helper">
+      <span class="lg-chip is-teal" aria-hidden="true">{{ portal.chips[1] }}</span>
+      <p class="lg-meet-title">Hi! I'm Tuni.</p>
+      <p class="lg-meet-sub">{{ portal.hello_sub }}</p>
+    </div>
+    {% else %}
+    <div>
+      <div class="lg-hello">
+        <img class="lg-tuni" src="{{ avatar }}" alt="Tuni, the loan policy helper">
+        <p class="lg-bubble">Hi! I'm <strong>Tuni</strong>. {{ portal.bubble }}</p>
+      </div>
+      <p class="lg-headline">Loans,<br><span>made clear.</span></p>
+      <p class="lg-lede">{{ portal.lede }}</p>
+      <ul class="lg-qs" aria-label="{{ portal.chips_label }}">
+        {%- for chip in portal.chips %}
+        <li>{{ chip }}</li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <p class="lg-foot">© 2026 Century Pacific Food, Inc.</p>
+  </aside>
+
+  <main class="lg-main">
+    <div class="lg-box">
+      <p class="lg-portal">
+        <span class="lg-portal-icon" aria-hidden="true">
+          {%- if portal.icon == "chat" %}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg>
+          {%- else %}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          {%- endif %}</span>
+        {{ portal.name }}</p>
+      <h1 class="lg-title">{{ portal.title | default("Sign in") }}</h1>
+      <p class="lg-sub">{{ portal.sub | default("Use your work account to open the " ~ portal.name ~ ".") }}</p>
+
+      <div class="lg-card">
+        <a class="lg-btn lg-ms" href="{{ url_for('portal_shell.login_microsoft') }}">
+          <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect width="10" height="10" fill="#f25022"/><rect x="12" width="10" height="10" fill="#7fba00"/><rect y="12" width="10" height="10" fill="#00a4ef"/><rect x="12" y="12" width="10" height="10" fill="#ffb900"/></svg>
+          Sign in with Microsoft
+        </a>
+
+        <p class="lg-or">OR SIGN IN WITH EMAIL</p>
+
+        <form method="post" action="{{ url_for('portal_shell.login_submit') }}">
+          <div class="lg-field">
+            <label class="lg-label" for="lg-email">Email</label>
+            <input class="lg-input" id="lg-email" name="email" type="email" autocomplete="username" inputmode="email"
+                   placeholder="you@centurypacific.com.ph" value="{{ email }}" required
+                   {% if errors.email %}aria-invalid="true" aria-describedby="lg-email-error"{% endif %}>
+            {% if errors.email %}<p class="lg-error" id="lg-email-error">{{ errors.email }}</p>{% endif %}
+          </div>
+          <div class="lg-field">
+            <label class="lg-label" for="lg-password">Password</label>
+            <div class="lg-wrap">
+              <input class="lg-input" id="lg-password" name="password" type="password" autocomplete="current-password"
+                     placeholder="Your password" required
+                     {% if errors.password %}aria-invalid="true" aria-describedby="lg-password-error"{% endif %}>
+              <button class="lg-eye" id="lg-toggle" type="button" aria-label="Show password" aria-pressed="false" aria-controls="lg-password">
+                <svg class="is-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="is-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/></svg>
+              </button>
+            </div>
+            {% if errors.password %}<p class="lg-error" id="lg-password-error">{{ errors.password }}</p>{% endif %}
+          </div>
+          <button class="lg-btn lg-go" type="submit">
+            {{ portal.go_label | default("Sign in with email") }}
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+      </div>
+
+      {#- Demo only: say so plainly rather than claim a security service the app doesn't use yet. -#}
+      <p class="lg-note">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        Demo sign-in: passwords aren't checked yet.
+      </p>
+    </div>
+  </main>
+</div>
+<script>
+  /* Show or hide the password: a toggle button ("Show password", pressed while the password is visible). */
+  (function () {
+    var toggle = document.getElementById("lg-toggle");
+    var input = document.getElementById("lg-password");
+    if (!toggle || !input) return;
+    toggle.addEventListener("click", function () {
+      var show = input.type === "password";
+      input.type = show ? "text" : "password";
+      toggle.setAttribute("aria-pressed", String(show));
+      input.focus();
+    });
+  })();
+</script>
+</body>
+</html>

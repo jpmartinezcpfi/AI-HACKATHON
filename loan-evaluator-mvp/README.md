@@ -90,6 +90,16 @@ script policy don't get in the way. Copy each command from its own box and run i
    environment once (**Ctrl+Shift+P → Python: Select Interpreter → .venv**) and press **F5**. The
    included `.vscode/launch.json` runs the same command with breakpoints.
 
+   The **Employee Portal** (Tuni, the loan policy chatbot) is a separate app with its own server.
+   Start it in a second terminal:
+
+   ```powershell
+   .venv\Scripts\python -m flask --app employee_wsgi run --debug --port 5001
+   ```
+
+   Then open <http://127.0.0.1:5001/>. Both apps read the same `.env`. In VS Code, the
+   **Both portals** launch configuration starts the two together.
+
 7. Run the automated tests. They need no API key and no internet (the AI is replaced by fakes), and
    take a few seconds:
 
@@ -321,8 +331,11 @@ converted, so HR confirms them before the verdict.
 ## Project layout
 
 ```
-wsgi.py                          entry point (flask run finds it)
-hr_app/                          thin demo host standing in for your HR app
+wsgi.py                          HR Portal entry point (flask run finds it), port 5000
+employee_wsgi.py                 Employee Portal entry point, port 5001
+hr_app/                          thin demo host standing in for your HR app (HR Portal)
+employee_app/                    the Employee Portal: a separate app that hosts Tuni
+portal_shell/                    the header both portals share (logo, links, account menu)
 loan_evaluator/                  the blueprint: copy this folder into the real app
   routes.py                      page, /extract, /monthly-figures, /assess, /assess/explanation,
                                  /policy-question, /preview (debug only)
@@ -419,8 +432,9 @@ every route; and the salary-card reader's recovery rules and error messages.
 
 ## Tuni, the loan policy chatbot
 
-The **Employee Portal** (<http://127.0.0.1:5000/employee-portal/>, also linked from the HR Portal
-header) has a tuna button in the bottom-right corner. It opens **Tuni**, a chat assistant that
+The **Employee Portal** (<http://127.0.0.1:5001/>, a separate app from the HR Portal: start it with
+`.venv\Scripts\python -m flask --app employee_wsgi run --debug --port 5001`) is a full-page chat with
+**Tuni**, a chat assistant that
 answers employees' questions about the company's **Salary Loan** and **Emergency Loan**: who can
 apply, the limits per job level, interest and terms, which reasons qualify for an Emergency Loan,
 which documents to submit, and who approves. It replies in English, Filipino or Taglish and tags
@@ -453,8 +467,8 @@ free tier). It prints each reply with PASS or FAIL and exits with code 1 if anyt
 .venv\Scripts\python -m pytest
 ```
 
-Tuni is for employees, so it appears only on the Employee Portal (`hr_app/templates/employee_base.html`),
-not on HR pages.
+Tuni is for employees, so it runs only in the Employee Portal app (`employee_app/`), never in the HR
+Portal. The two portals don't link to each other; they share only their look (`portal_shell/`).
 
 **Plugging Tuni into another Flask app:** copy `policy_chat/`, then register the blueprint and add
 the widget to the employee portal's base template:

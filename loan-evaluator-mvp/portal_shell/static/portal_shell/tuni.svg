@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Tuni the tuna">
+  <path d="M100,40 L86,64 L114,64 Z" fill="#154785"/>
+  <ellipse cx="100" cy="100" rx="48" ry="42" fill="#1E5AA8"/>
+  <ellipse cx="100" cy="114" rx="34" ry="22" fill="#FFFFFF"/>
+  <path d="M50,104 Q36,94 40,82 Q52,92 56,100 Z" fill="#5B93DB"/>
+  <path d="M150,104 Q164,94 160,82 Q148,92 144,100 Z" fill="#5B93DB"/>
+  <circle cx="83" cy="92" r="11" fill="#FFFFFF"/>
+  <circle cx="117" cy="92" r="11" fill="#FFFFFF"/>
+  <circle cx="84" cy="94" r="7" fill="#0D2547"/>
+  <circle cx="118" cy="94" r="7" fill="#0D2547"/>
+  <circle cx="81.5" cy="91" r="2.6" fill="#FFFFFF"/>
+  <circle cx="115.5" cy="91" r="2.6" fill="#FFFFFF"/>
+  <ellipse cx="72" cy="108" rx="6.5" ry="3.5" fill="#FF9EB5" opacity=".8"/>
+  <ellipse cx="128" cy="108" rx="6.5" ry="3.5" fill="#FF9EB5" opacity=".8"/>
+  <path d="M92,110 Q100,118 108,110" stroke="#0D2547" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <rect x="38" y="124" width="124" height="56" rx="10" fill="#FFFFFF" stroke="#1E5AA8" stroke-width="4"/>
+  <rect x="40" y="140" width="120" height="22" fill="#1E5AA8"/>
+  <ellipse cx="100" cy="124" rx="62" ry="10" fill="#DCE8F7" stroke="#1E5AA8" stroke-width="4"/>
+  <text x="100" y="156" text-anchor="middle" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" letter-spacing="1">LOAN HELP</text>
+</svg>

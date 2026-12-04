@@ -55,7 +55,10 @@
   function init() {
     var panel = document.getElementById("tuni-panel");
     var launcher = document.getElementById("tuni-launcher");
-    if (!panel || !launcher) return;
+    if (!panel) return;
+    // "page": the chat is the whole page (Employee Portal). "floating": a corner button opens it.
+    var pageMode = panel.getAttribute("data-mode") === "page";
+    if (!pageMode && !launcher) return;
     var messages = document.getElementById("tuni-messages");
     var form = document.getElementById("tuni-form");
     var input = document.getElementById("tuni-input");
@@ -123,6 +126,7 @@
       var message = (question || "").trim();
       if (busy || !message) return;
       setBusy(true);
+      panel.classList.add("is-started"); // page mode: the suggested questions make way for the conversation
       addEmployeeBubble(message);
       input.value = "";
       var thinking = addTuniBubble(textNode("Tuni is thinking…"), "tuni-bubble-bot tuni-thinking");
@@ -154,9 +158,19 @@
       }
     }
 
-    launcher.addEventListener("click", function () { if (panel.hidden) { open(); } else { close(); } });
-    closeButton.addEventListener("click", close);
-    panel.addEventListener("keydown", function (event) { if (event.key === "Escape") close(); });
+    if (!pageMode) {
+      launcher.addEventListener("click", function () { if (panel.hidden) { open(); } else { close(); } });
+      closeButton.addEventListener("click", close);
+      var expandButton = panel.querySelector(".tuni-expand");
+      if (expandButton) {
+        expandButton.addEventListener("click", function () {
+          var big = !panel.classList.contains("is-big");
+          panel.classList.toggle("is-big", big);
+          expandButton.setAttribute("aria-pressed", String(big));
+        });
+      }
+      panel.addEventListener("keydown", function (event) { if (event.key === "Escape") close(); });
+    }
     form.addEventListener("submit", function (event) { event.preventDefault(); ask(input.value); });
     chips.forEach(function (chip) { chip.addEventListener("click", function () { ask(chip.textContent); }); });
   }

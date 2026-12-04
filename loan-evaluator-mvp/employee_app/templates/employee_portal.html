@@ -1,0 +1,6 @@
+{% extends "employee_base.html" %}
+{#- Tuni is the page here: the chat fills the middle, so the corner button isn't needed. -#}
+{% block content %}
+{% with tuni_mode = "page" %}{% include "policy_chat/widget.html" %}{% endwith %}
+{% endblock %}
+{% block tuni %}{% endblock %}

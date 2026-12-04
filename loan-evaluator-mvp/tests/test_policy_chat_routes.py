@@ -1,9 +1,9 @@
-"""Tuni's endpoint, POST /policy-chat/ask. Uses the shared `app` and `client` fixtures from conftest.py
-and a fake chat client, so no test calls a real AI service."""
+"""Tuni's endpoint, POST /policy-chat/ask, on the Employee Portal app. Uses the `employee_app` and
+`employee_client` fixtures from conftest.py and a fake chat client, so no test calls a real AI service."""
 import pytest
 
-from hr_app import create_app
-from hr_app.config import Config
+from employee_app import create_app
+from employee_app.config import Config
 from policy_chat.chat_ai import CHAT_EXTENSION_KEY, ChatClient, ChatTurn
 from policy_chat.errors import ChatServiceError
 from policy_chat.routes import clean_history
@@ -32,14 +32,14 @@ class FakeChat(ChatClient):
 
 
 @pytest.fixture
-def fake_chat(app):
+def fake_chat(employee_app):
     fake = FakeChat()
-    app.extensions[CHAT_EXTENSION_KEY] = fake
+    employee_app.extensions[CHAT_EXTENSION_KEY] = fake
     return fake
 
 
-def test_ask_returns_reply(client, fake_chat):
-    r = client.post(ASK, json={"message": " Who can apply? ", "history": []})
+def test_ask_returns_reply(employee_client, fake_chat):
+    r = employee_client.post(ASK, json={"message": " Who can apply? ", "history": []})
     assert r.status_code == 200
     assert r.get_json() == {"ok": True, "reply": "reply text"}
     system, history, message = fake_chat.calls[0]
@@ -48,47 +48,47 @@ def test_ask_returns_reply(client, fake_chat):
     assert history == []
 
 
-def test_ask_passes_cleaned_history(client, fake_chat):
+def test_ask_passes_cleaned_history(employee_client, fake_chat):
     history = [{"role": "user", "text": "a"}, {"role": "assistant", "text": "b"}]
-    client.post(ASK, json={"message": "c", "history": history})
+    employee_client.post(ASK, json={"message": "c", "history": history})
     assert fake_chat.calls[0][1] == [ChatTurn("user", "a"), ChatTurn("assistant", "b")]
 
 
-def test_ask_rejects_blank_message(client, fake_chat):
-    r = client.post(ASK, json={"message": "   "})
+def test_ask_rejects_blank_message(employee_client, fake_chat):
+    r = employee_client.post(ASK, json={"message": "   "})
     assert r.status_code == 400 and r.get_json()["code"] == "empty_message"
     assert r.get_json()["error"] == "Type a question for Tuni."
-    r = client.post(ASK, json={"message": 5})
+    r = employee_client.post(ASK, json={"message": 5})
     assert r.status_code == 400 and r.get_json()["code"] == "empty_message"
     assert fake_chat.calls == []
 
 
-def test_ask_rejects_long_message(client, fake_chat):
-    r = client.post(ASK, json={"message": "x" * 501})
+def test_ask_rejects_long_message(employee_client, fake_chat):
+    r = employee_client.post(ASK, json={"message": "x" * 501})
     assert r.status_code == 400 and r.get_json()["code"] == "message_too_long"
     assert r.get_json()["error"] == "Keep your question under 500 characters."
-    assert client.post(ASK, json={"message": "x" * 500}).status_code == 200
+    assert employee_client.post(ASK, json={"message": "x" * 500}).status_code == 200
 
 
-def test_ask_rejects_non_json(client, fake_chat):
-    r = client.post(ASK, data="hi", content_type="text/plain")
+def test_ask_rejects_non_json(employee_client, fake_chat):
+    r = employee_client.post(ASK, data="hi", content_type="text/plain")
     assert r.status_code == 400 and r.get_json()["code"] == "bad_request"
-    r = client.post(ASK, json=["not", "an", "object"])
+    r = employee_client.post(ASK, json=["not", "an", "object"])
     assert r.status_code == 400 and r.get_json()["code"] == "bad_request"
 
 
-def test_ask_maps_chat_errors(client, fake_chat):
+def test_ask_maps_chat_errors(employee_client, fake_chat):
     fake_chat.error = ChatServiceError("Tuni is answering a lot of questions right now. Try again in a minute.",
                                        code="rate_limited")
-    r = client.post(ASK, json={"message": "hi"})
+    r = employee_client.post(ASK, json={"message": "hi"})
     assert r.status_code == 503
     assert r.get_json() == {"ok": False, "code": "rate_limited",
                             "error": "Tuni is answering a lot of questions right now. Try again in a minute."}
 
 
-def test_ask_hides_unexpected_errors(client, fake_chat):
+def test_ask_hides_unexpected_errors(employee_client, fake_chat):
     fake_chat.error = RuntimeError("secret")
-    r = client.post(ASK, json={"message": "hi"})
+    r = employee_client.post(ASK, json={"message": "hi"})
     assert r.status_code == 500 and r.get_json()["code"] == "internal_error"
     assert "secret" not in r.get_data(as_text=True)
 
@@ -101,7 +101,7 @@ def test_ask_without_key_returns_config_error(monkeypatch):
         GEMINI_API_KEY = ""
 
     client = create_app(NoKey).test_client()
-    assert client.get("/loan-evaluator/").status_code == 200
+    assert client.get("/").status_code == 200  # the portal still opens; only Tuni's answers need the key
     r = client.post(ASK, json={"message": "hi"})
     assert r.status_code == 500 and r.get_json()["code"] == "chat_not_configured"
     assert "GEMINI_API_KEY is not set" in r.get_json()["error"]

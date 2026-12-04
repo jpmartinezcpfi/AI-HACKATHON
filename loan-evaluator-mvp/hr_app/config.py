@@ -38,6 +38,7 @@ class Config:
     AI_MODEL = os.getenv("AI_MODEL", "claude-sonnet-5-5")  # Claude model
     AI_TIMEOUT_SECONDS = _env_float("AI_TIMEOUT_SECONDS", 120.0)
     AI_MAX_TOKENS = _env_int("AI_MAX_TOKENS", 8000)
+    CHAT_TIMEOUT_SECONDS = _env_float("CHAT_TIMEOUT_SECONDS", 30.0)  # Tuni, the floating loan policy chat
     LOW_CONFIDENCE_THRESHOLD = _env_float("LOW_CONFIDENCE_THRESHOLD", 0.85)
     MAX_UPLOAD_MB = _env_int("MAX_UPLOAD_MB", 10)
     LOAN_EVALUATOR_DEBUG_PREVIEW = _env_flag("LOAN_EVALUATOR_DEBUG_PREVIEW")
@@ -46,9 +47,6 @@ class Config:
     LOAN_POLICY_RULES = os.getenv("LOAN_POLICY_RULES", "").strip()  # the numbers the math uses (.json)
     LOAN_POLICY_TEXT = os.getenv("LOAN_POLICY_TEXT", "").strip()  # the text the AI quotes (.md)
     EXPLANATION_LANGUAGE = os.getenv("EXPLANATION_LANGUAGE", "en").strip() or "en"  # en, or tl for Taglish
-
-    # Tuni (policy chat on the Employee Portal). Uses the AI_PROVIDER and key settings above.
-    CHAT_TIMEOUT_SECONDS = _env_float("CHAT_TIMEOUT_SECONDS", 30.0)
 
     # Flask rejects request bodies above this. The extra 256 KB covers multipart overhead,
     # so a file of exactly MAX_UPLOAD_MB still gets through; the route checks the file itself.

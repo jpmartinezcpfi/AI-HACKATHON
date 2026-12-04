@@ -39,6 +39,8 @@
     levelLine: $("le-level-line"), products: $("le-products"), jobLevel: $("f-job_level"),
     barBlock: $("le-bar-block"), bar: $("le-bar"), barLimit: $("le-bar-limit"), barLegend: $("le-bar-legend"),
     numbers: $("le-numbers"),
+    gauge: $("le-gauge"), gaugeLimit: $("le-gauge-limit"), gaugePct: $("le-gauge-pct"),
+    terms: $("le-terms"), termPills: $("le-term-pills"), termPick: $("le-term-pick"),
     explainTag: $("le-explain-tag"), explainText: $("le-explain-text"), explainOffer: $("le-explain-offer"),
     explainSource: $("le-explain-source"), explainNote: $("le-explain-note"),
     checks: $("le-checks"), checksTitle: $("le-checks-title"), checkList: $("le-check-list"),
@@ -342,6 +344,7 @@
     seg("new").classList.toggle("is-over", !capacity && !a.result.within_limit);
     seg("room").style.width = `${roomPct}%`;
     els.barLimit.style.left = `${Math.min(parseFloat(cfg.limitPercent), 100)}%`;
+    renderGauge(existingPct, newPct, roomPct, !capacity && !a.result.within_limit);
 
     const over = !capacity && !a.result.within_limit;
     const left = base - existing - newAmount;
@@ -359,6 +362,28 @@
     els.bar.setAttribute("aria-label", capacity
       ? `Deductions take ${existingPct.toFixed(1)}% of monthly ${cfg.payLabel}; up to ${money(a.max_installment)} a month is left for a new loan under the ${cfg.limitPercent} limit.`
       : `Deductions take ${existingPct.toFixed(1)}% and the new installment ${share(newAmount).toFixed(1)}% of monthly ${cfg.payLabel}; the limit is ${cfg.limitPercent}.`);
+  }
+
+  /** The ring beside the pay bar: the same three parts, going round from the top, with a tick at the limit. */
+  function renderGauge(existingPct, newPct, roomPct, over) {
+    if (!els.gauge) return;
+    const C = 2 * Math.PI * 54;
+    const len = (pct) => (Math.max(pct, 0) / 100) * C;
+    let start = 0;
+    [["existing", existingPct], ["new", newPct], ["room", roomPct]].forEach(([name, pct]) => {
+      const arc = els.gauge.querySelector(`[data-arc="${name}"]`);
+      arc.setAttribute("stroke-dasharray", `${len(pct)} ${C}`);
+      arc.setAttribute("stroke-dashoffset", `${-start}`);
+      if (name === "new") arc.classList.toggle("is-over", over);
+      start += len(pct);
+    });
+    const limit = Math.min(parseFloat(cfg.limitPercent) || 0, 100);
+    els.gaugeLimit.setAttribute("stroke-dasharray", `1.5 ${C}`);
+    els.gaugeLimit.setAttribute("stroke-dashoffset", `${-len(limit)}`);
+    const used = existingPct + newPct;
+    els.gaugePct.textContent = `${Math.round(used)}%`;
+    els.gauge.setAttribute("aria-label",
+      `${Math.round(used)}% of monthly ${cfg.payLabel} goes to deductions; the limit is ${cfg.limitPercent}.`);
   }
 
   function addNumber(label, value, sub) {
@@ -464,10 +489,41 @@
     });
   }
 
+  let pickedTerm = null; // the term HR last picked in the pills; kept while the verdict updates
+
+  /** One pill per term; the picked one shows its largest loan, installment and pay left. */
+  function renderTermPills(rows, best) {
+    if (!els.terms) return;
+    els.termPills.replaceChildren();
+    els.terms.hidden = rows.length === 0;
+    if (!rows.length) return;
+    const terms = rows.map((option) => option.term_months);
+    if (!terms.includes(pickedTerm)) pickedTerm = best ? best.term_months : terms[terms.length - 1];
+    const show = () => {
+      const option = rows.find((o) => o.term_months === pickedTerm);
+      els.termPills.querySelectorAll("button").forEach((b) => {
+        b.setAttribute("aria-pressed", String(Number(b.dataset.term) === pickedTerm));
+      });
+      els.termPick.replaceChildren(
+        el("span", "le-term-amount", money(option.amount)),
+        el("span", "le-term-detail", `${money(option.installment)} a month for ${option.term_months} months · `
+          + `${percent(option.deduction_percent)} of ${cfg.payLabel} in loans · ${money(option.remaining_pay)} left`));
+    };
+    rows.forEach((option) => {
+      const pill = el("button", "le-term-pill", `${option.term_months} months`);
+      pill.type = "button";
+      pill.dataset.term = option.term_months;
+      pill.addEventListener("click", () => { pickedTerm = option.term_months; show(); });
+      els.termPills.append(pill);
+    });
+    show();
+  }
+
   function renderLargest(a) {
     els.largestBody.replaceChildren();
     const rows = a.largest_loans || [];
     els.largest.hidden = rows.length === 0;
+    renderTermPills(rows, a.best_offer);
     rows.forEach((option) => {
       const tr = el("tr");
       const th = el("th", null, `${option.term_months} months`);

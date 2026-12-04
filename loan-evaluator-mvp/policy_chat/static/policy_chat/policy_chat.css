@@ -1,11 +1,15 @@
 /* Tuni chat widget. Everything is scoped under .tuni- class names. */
 .tuni-root {
-  --tuni-blue: #1E5AA8;
-  --tuni-blue-dark: #154785;
-  --tuni-ink: #0D2547;
-  --tuni-light: #DCE8F7;
-  --tuni-bg: #F5F8FC;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Century Pacific teal, white and near-black, the same as the Employee Portal's full-page Tuni.
+     (--tuni-blue keeps its old name: it is the main colour, now teal.) */
+  --tuni-blue: #167a85;
+  --tuni-blue-dark: #13666f;
+  --tuni-ink: #111418;
+  --tuni-light: #e2f2f3;
+  --tuni-line: #9fd0d5;
+  --tuni-bg: #f3f9f9;
+  --tuni-yellow-tint: #fff3c4;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .tuni-launcher {
@@ -169,4 +173,328 @@
   .tuni-panel { animation: none; }
   .tuni-launcher { transition: none; }
   .tuni-launcher:hover { transform: none; }
+}
+
+/* ---------------------------------------------------------------- floating mode, outlined style
+   The corner button and the small panel in the Employee Portal's look: 2px near-black outlines, a solid
+   shadow underneath, a teal header, white and teal bubbles. The expand button makes the panel big. */
+.tuni-launcher { width: 64px; height: 64px; border: 2px solid var(--tuni-ink); box-shadow: 0 4px 0 var(--tuni-ink); }
+.tuni-launcher:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--tuni-ink); }
+.tuni-launcher:focus-visible { outline: 3px solid var(--tuni-line); outline-offset: 3px; }
+.tuni-launcher img { width: 54px; height: 54px; }
+.tuni-launcher[aria-expanded="true"] { transform: translateY(2px); box-shadow: 0 2px 0 var(--tuni-ink); background: var(--tuni-light); }
+
+.tuni-panel[data-mode="floating"] {
+  width: 380px;
+  height: min(560px, calc(100vh - 120px));
+  bottom: 96px;
+  border: 2px solid var(--tuni-ink);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 var(--tuni-ink);
+  transition: width .2s ease, height .2s ease;
+}
+.tuni-panel[data-mode="floating"].is-big { width: min(760px, calc(100vw - 32px)); height: calc(100vh - 120px); }
+.tuni-panel[data-mode="floating"] .tuni-header { padding: 12px 12px 12px 14px; border-bottom: 2px solid var(--tuni-ink); }
+.tuni-panel[data-mode="floating"] .tuni-header-avatar { border: 2px solid var(--tuni-ink); }
+.tuni-panel[data-mode="floating"] .tuni-header-text strong { font-size: 16px; }
+.tuni-expand, .tuni-panel[data-mode="floating"] .tuni-close {
+  width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 2px solid transparent;
+  background: transparent; color: #fff; opacity: 1; display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.tuni-expand { margin-left: auto; }
+.tuni-panel[data-mode="floating"] .tuni-close { margin-left: 4px; }
+.tuni-expand:hover, .tuni-panel[data-mode="floating"] .tuni-close:hover { background: rgba(255, 255, 255, .18); }
+.tuni-expand:focus-visible, .tuni-panel[data-mode="floating"] .tuni-close:focus-visible { outline: 3px solid #ffd84d; outline-offset: 1px; }
+.tuni-expand .is-shrink, .tuni-expand[aria-pressed="true"] .is-grow { display: none; }
+.tuni-expand[aria-pressed="true"] .is-shrink { display: block; }
+
+.tuni-panel[data-mode="floating"] .tuni-messages { padding: 14px; gap: 10px; font-size: 14px; }
+.tuni-panel[data-mode="floating"].is-big .tuni-messages { padding: 18px 22px; font-size: 15px; }
+.tuni-panel[data-mode="floating"] .tuni-row-avatar { width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 2px solid var(--tuni-ink); }
+.tuni-panel[data-mode="floating"] .tuni-bubble { padding: 10px 13px; }
+.tuni-panel[data-mode="floating"] .tuni-bubble-bot { border: 2px solid var(--tuni-ink); color: var(--tuni-ink); border-radius: 18px 18px 18px 6px; }
+.tuni-panel[data-mode="floating"] .tuni-bubble-me { border: 2px solid var(--tuni-ink); border-radius: 18px 18px 6px 18px; }
+.tuni-panel[data-mode="floating"] .tuni-bubble-error { border: 2px solid #b3261e; border-radius: 18px 18px 18px 6px; }
+.tuni-panel[data-mode="floating"] .tuni-chips { padding-left: 36px; gap: 8px; }
+.tuni-panel[data-mode="floating"] .tuni-chip {
+  min-height: 36px; padding: 0 14px; border: 1.5px solid var(--tuni-line); color: var(--tuni-ink); font: 600 13px "DM Sans", system-ui, sans-serif;
+}
+.tuni-panel[data-mode="floating"] .tuni-chip:nth-child(1) { background: var(--tuni-blue); border: 2px solid var(--tuni-ink); color: #fff; }
+.tuni-panel[data-mode="floating"] .tuni-chip:nth-child(2) { background: var(--tuni-yellow-tint); border: 2px solid var(--tuni-ink); }
+.tuni-panel[data-mode="floating"] .tuni-chip:hover:not(:disabled) { border-color: var(--tuni-blue); }
+.tuni-panel[data-mode="floating"] .tuni-chip:nth-child(3):hover:not(:disabled) { background: var(--tuni-light); }
+.tuni-panel[data-mode="floating"] .tuni-chip:focus-visible { outline: 3px solid var(--tuni-blue); outline-offset: 2px; }
+.tuni-panel[data-mode="floating"] .tuni-form {
+  margin: 0 10px 10px; padding: 5px 5px 5px 16px; border: 2px solid var(--tuni-ink); border-radius: 999px; box-shadow: 0 3px 0 var(--tuni-ink);
+}
+.tuni-panel[data-mode="floating"] .tuni-form:focus-within { box-shadow: 0 3px 0 var(--tuni-ink), 0 0 0 4px var(--tuni-line); }
+.tuni-panel[data-mode="floating"] .tuni-input { border: 0; padding: 8px 0; font-size: 16px; background: transparent; }
+.tuni-panel[data-mode="floating"] .tuni-input:focus { outline: none; }
+.tuni-panel[data-mode="floating"] .tuni-send { width: 40px; height: 40px; }
+.tuni-panel[data-mode="floating"] .tuni-send:hover:not(:disabled) { background: var(--tuni-blue-dark); }
+.tuni-panel[data-mode="floating"] .tuni-note { padding: 8px 14px 10px; font-size: 11px; color: #3f4a50; border-top: 0; }
+
+@media (max-width: 575.98px) {
+  /* phones: the panel already fills the screen, so no expand button */
+  .tuni-panel[data-mode="floating"], .tuni-panel[data-mode="floating"].is-big { width: auto; height: calc(100dvh - 104px); bottom: 92px; }
+  .tuni-expand { display: none; }
+  .tuni-panel[data-mode="floating"] .tuni-close { margin-left: auto; }
+}
+@media (hover: none) {
+  .tuni-launcher:hover { transform: none; box-shadow: 0 4px 0 var(--tuni-ink); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tuni-panel[data-mode="floating"] { transition: none; }
+}
+
+/* ---------------------------------------------------------------- page mode (Employee Portal)
+   The chat fills the page, in Century Pacific's colours: logo teal, white and near-black, with a touch of
+   the brands' yellow. Before the first message: Tuni, the question, three big first questions (one obvious
+   first step) and twelve smaller ones, under a reassurance badge (HR approves every loan, no personal details). */
+.tuni-root-page {
+  --tuni-teal: #1b8a96;
+  --tuni-teal-dark: #13666f;
+  --tuni-teal-tint: #e2f2f3;
+  --tuni-teal-line: #9fd0d5;
+  --tuni-ink: #111418;
+  --tuni-ink-soft: #3f4a50;
+  --tuni-yellow: #f5c518;
+  --tuni-yellow-tint: #fff3c4;
+  --tuni-card: #ffffff;
+  flex: 1;          /* fills the host's main area (a flex column) */
+  min-height: 0;
+  height: 100%;
+  font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--tuni-ink);
+}
+.tuni-page {
+  position: relative;
+  left: auto;       /* the floating panel's phone rule sets left: 8px; the page must not shift */
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  width: 100%;
+  max-width: 1040px;
+  height: 100%;
+  margin: 0 auto;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  animation: none;
+}
+
+/* reassurance badge, always at the top */
+.tuni-reassure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  align-self: center;
+  margin: 4px 16px 6px;
+  padding: 10px 16px;
+  border: 1px solid var(--tuni-teal-line);
+  border-radius: 14px;
+  background: var(--tuni-card);
+  color: var(--tuni-ink);
+  font-size: 14px;
+}
+.tuni-reassure svg { flex: none; color: var(--tuni-teal); }
+
+/* header: hidden until the conversation starts, then a slim bar with Tuni's name */
+.tuni-page .tuni-header { justify-content: center; padding: 6px 16px 2px; background: transparent; color: var(--tuni-ink); }
+.tuni-page:not(.is-started) .tuni-header { display: none; }
+.tuni-page .tuni-header-avatar { background: var(--tuni-card); border: 2px solid var(--tuni-ink); }
+.tuni-page .tuni-header-text small { opacity: 1; color: var(--tuni-ink-soft); font-size: 12px; }
+
+.tuni-page .tuni-messages { background: transparent; padding: 8px 20px 16px; gap: 12px; font-size: 15.5px; line-height: 1.55; }
+
+/* the chat's scrollbar: slim, no arrows, a rounded teal thumb on a clear track; darker on hover.
+   scrollbar-gutter keeps room for it so the conversation doesn't jump sideways when it appears. */
+.tuni-page .tuni-messages {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tuni-teal-line) transparent;
+}
+.tuni-page .tuni-messages:hover { scrollbar-color: var(--tuni-teal) transparent; }
+/* browsers that ignore scrollbar-color (older Chrome, Edge and Safari) */
+.tuni-page .tuni-messages::-webkit-scrollbar { width: 10px; }
+.tuni-page .tuni-messages::-webkit-scrollbar-track { background: transparent; }
+.tuni-page .tuni-messages::-webkit-scrollbar-button { display: none; height: 0; }
+.tuni-page .tuni-messages::-webkit-scrollbar-thumb {
+  background: var(--tuni-teal-line);
+  border: 3px solid transparent;   /* inset, so the thumb looks slimmer than its hit area */
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+.tuni-page .tuni-messages::-webkit-scrollbar-thumb:hover,
+.tuni-page .tuni-messages::-webkit-scrollbar-thumb:active { background: var(--tuni-teal); background-clip: padding-box; }
+
+/* the welcome */
+.tuni-hero { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 8px 0 12px; }
+.tuni-page:not(.is-started) .tuni-hero { margin: auto 0; } /* centred, and still scrolls when the window is short */
+.tuni-page.is-started .tuni-hero { display: none; }
+.tuni-hero-head { display: flex; align-items: center; gap: 24px; }
+.tuni-hero-avatar {
+  flex: none;
+  width: 108px;
+  height: 108px;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--tuni-card);
+  border: 3px solid var(--tuni-ink);
+  animation: tuni-bob 3.4s ease-in-out infinite;
+}
+@keyframes tuni-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+.tuni-hero-title {
+  margin: 0;
+  max-width: 18ch;
+  font-size: clamp(2rem, 1.4rem + 2.2vw, 3.1rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: var(--tuni-ink);
+}
+.tuni-hero-sub { margin: 8px 0 0; max-width: 52ch; font-size: 17px; color: var(--tuni-ink-soft); }
+
+/* three big first questions */
+.tuni-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: 100%; }
+.tuni-page .tuni-starter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 92px;
+  padding: 18px 22px;
+  border: 2px solid var(--tuni-ink);
+  border-radius: 22px;
+  color: var(--tuni-ink);
+  font: 700 20px/1.25 "DM Sans", system-ui, sans-serif;
+  text-align: left;
+  box-shadow: 0 5px 0 var(--tuni-ink);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.tuni-page .tuni-starter.is-teal { background: var(--tuni-teal); color: #fff; }
+.tuni-page .tuni-starter.is-yellow { background: var(--tuni-yellow-tint); }
+.tuni-page .tuni-starter.is-white { background: var(--tuni-card); }
+.tuni-page .tuni-starter:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 8px 0 var(--tuni-ink); }
+.tuni-page .tuni-starter.is-teal:hover:not(:disabled) { background: var(--tuni-teal-dark); }
+.tuni-page .tuni-starter.is-yellow:hover:not(:disabled) { background: #ffe98f; }
+.tuni-page .tuni-starter.is-white:hover:not(:disabled) { background: var(--tuni-teal-tint); }
+.tuni-page .tuni-starter:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 3px 0 var(--tuni-ink); }
+.tuni-starter-arrow { flex: none; transition: transform 0.15s ease; }
+.tuni-page .tuni-starter:hover .tuni-starter-arrow { transform: translateX(4px); }
+
+/* twelve smaller questions */
+.tuni-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.tuni-page .tuni-more .tuni-chip {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--tuni-teal-line);
+  border-radius: 999px;
+  background: var(--tuni-card);
+  color: var(--tuni-ink);
+  font: 600 14px "DM Sans", system-ui, sans-serif;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.tuni-page .tuni-more .tuni-chip:hover:not(:disabled) { background: var(--tuni-teal-tint); border-color: var(--tuni-teal); }
+.tuni-page .tuni-chip:focus-visible { outline: 3px solid var(--tuni-teal); outline-offset: 3px; }
+
+/* the twelve drift slowly: each row moves its width in 60 s, then loops (the copy fills the gap) */
+.tuni-more { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 10px; width: 100%; }
+.tuni-marquee {
+  overflow: hidden;
+  padding: 4px 0;  /* room for the focus ring */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.tuni-track { display: flex; width: max-content; animation: tuni-drift 60s linear infinite; }
+.tuni-marquee.is-reverse .tuni-track { animation-direction: reverse; animation-duration: 70s; }
+.tuni-track-set, .tuni-track-copy { display: flex; gap: 10px; padding-right: 10px; }
+.tuni-marquee:hover .tuni-track, .tuni-marquee:focus-within .tuni-track { animation-play-state: paused; }
+@keyframes tuni-drift { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tuni-page .tuni-more .tuni-chip { flex: none; white-space: nowrap; }
+
+/* the conversation */
+.tuni-page .tuni-row-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--tuni-card); border: 2px solid var(--tuni-ink); }
+.tuni-page .tuni-bubble { padding: 12px 16px; max-width: 76%; }
+.tuni-page .tuni-bubble-bot { background: var(--tuni-card); border: 2px solid var(--tuni-ink); color: var(--tuni-ink); border-radius: 20px 20px 20px 6px; }
+.tuni-page .tuni-bubble-me { background: var(--tuni-teal); color: #fff; border: 2px solid var(--tuni-ink); border-radius: 20px 20px 6px 20px; }
+.tuni-page .tuni-bubble-error { background: #fdecec; border: 2px solid #b3261e; color: #8e1f18; border-radius: 20px 20px 20px 6px; }
+.tuni-page .tuni-thinking { color: var(--tuni-ink-soft); }
+.tuni-page .tuni-cite { background: var(--tuni-teal-tint); color: var(--tuni-teal-dark); }
+
+/* the message box: a big pill at the bottom */
+.tuni-page .tuni-form {
+  gap: 8px;
+  margin: 0 16px 18px;
+  padding: 8px 8px 8px 22px;
+  background: var(--tuni-card);
+  border: 2px solid var(--tuni-ink);
+  border-radius: 999px;
+  box-shadow: 0 5px 0 var(--tuni-ink);
+}
+.tuni-page .tuni-input { border: 0; padding: 10px 0; font-size: 16px; background: transparent; color: var(--tuni-ink); }
+.tuni-page .tuni-input::placeholder { color: #6b7479; }
+.tuni-page .tuni-input:focus { outline: none; }
+.tuni-page .tuni-form:focus-within { box-shadow: 0 5px 0 var(--tuni-ink), 0 0 0 4px var(--tuni-teal-line); }
+.tuni-page .tuni-send { width: 48px; height: 48px; background: var(--tuni-teal); color: #fff; font-size: 18px; }
+.tuni-page .tuni-send:hover:not(:disabled) { background: var(--tuni-teal-dark); }
+
+@media (max-width: 767.98px) {
+  .tuni-starters { grid-template-columns: 1fr; }
+  .tuni-page .tuni-starter { min-height: 64px; font-size: 17px; }
+  .tuni-hero-head { flex-direction: column; text-align: center; }
+  .tuni-hero-avatar { width: 88px; height: 88px; }
+  .tuni-page .tuni-messages { padding: 8px 12px 12px; }
+  .tuni-page .tuni-bubble { max-width: 88%; }
+  .tuni-page .tuni-form { margin: 0 8px max(12px, env(safe-area-inset-bottom)); }
+  .tuni-reassure { font-size: 13px; }
+}
+
+/* phones */
+@media (max-width: 575.98px) {
+  .tuni-reassure { align-self: stretch; margin: 6px 12px 4px; padding: 8px 12px; font-size: 12.5px; line-height: 1.4; }
+  .tuni-hero { gap: 14px; padding-top: 4px; }
+  .tuni-hero-head { gap: 12px; }
+  .tuni-hero-avatar { width: 72px; height: 72px; padding: 4px; }
+  .tuni-hero-title { font-size: clamp(1.6rem, 1.1rem + 2.6vw, 2rem); }
+  .tuni-hero-sub { font-size: 15px; }
+  .tuni-starters { gap: 12px; }
+  .tuni-page .tuni-starter { min-height: 56px; padding: 12px 18px; border-radius: 18px; font-size: 16px; box-shadow: 0 4px 0 var(--tuni-ink); }
+  .tuni-more { gap: 8px; }
+  .tuni-page .tuni-more .tuni-chip { padding: 0 14px; font-size: 13.5px; }
+  .tuni-page .tuni-messages { padding: 8px 10px 12px; font-size: 15px; }
+  .tuni-page .tuni-bubble { max-width: 92%; padding: 10px 14px; }
+  .tuni-page .tuni-row-avatar { width: 28px; height: 28px; }
+  .tuni-page .tuni-form { padding: 6px 6px 6px 18px; box-shadow: 0 4px 0 var(--tuni-ink); }
+  .tuni-page .tuni-send { width: 44px; height: 44px; }
+}
+
+/* phones on their side (short screens): drop the big avatar so the questions and the message box fit */
+@media (max-height: 500px) and (orientation: landscape) {
+  .tuni-hero-avatar { display: none; }
+  .tuni-hero-head { text-align: center; }
+  .tuni-hero-title { max-width: none; font-size: 1.6rem; }
+  .tuni-reassure { margin: 4px 16px; padding: 6px 12px; }
+  .tuni-starters { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tuni-page .tuni-starter { min-height: 52px; padding: 10px 14px; font-size: 15px; }
+  .tuni-page .tuni-form { margin: 0 max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+}
+
+/* touch screens: no hover lift, so a tapped card doesn't stay raised */
+@media (hover: none) {
+  .tuni-page .tuni-starter:hover:not(:disabled) { transform: none; box-shadow: 0 5px 0 var(--tuni-ink); }
+  .tuni-page .tuni-starter:hover .tuni-starter-arrow { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* no drifting: the questions wrap and stand still, and the loop's copy goes away */
+  .tuni-track { width: auto; animation: none; justify-content: center; }
+  .tuni-track-set { flex-wrap: wrap; justify-content: center; padding-right: 0; }
+  .tuni-track-copy { display: none; }
+  .tuni-marquee { -webkit-mask-image: none; mask-image: none; }
+  .tuni-hero-avatar { animation: none; }
+  .tuni-page .tuni-starter,
+  .tuni-starter-arrow,
+  .tuni-page .tuni-more .tuni-chip { transition: none; }
 }

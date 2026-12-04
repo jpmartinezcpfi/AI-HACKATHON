@@ -494,6 +494,7 @@
     label.value = line ? line.raw_label : "";
     label.setAttribute("aria-label", "Deduction label");
     const tdLabel = document.createElement("td");
+    tdLabel.dataset.label = "Label on the payslip";
     tdLabel.append(label);
     if (line && line.note) {
       const note = document.createElement("div");
@@ -514,6 +515,7 @@
     }
     select.value = line ? line.category : "OTHER_DEDUCTION";
     const tdCategory = document.createElement("td");
+    tdCategory.dataset.label = "Category";
     tdCategory.append(select);
 
     const amount = document.createElement("input");
@@ -525,6 +527,7 @@
     amount.value = line && line.amount != null ? line.amount : "";
     amount.setAttribute("aria-label", "Deduction amount");
     const tdAmount = document.createElement("td");
+    tdAmount.dataset.label = "Amount";
     tdAmount.append(amount);
 
     const remove = document.createElement("button");

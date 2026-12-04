@@ -1,0 +1,86 @@
+{#- Header for both portals: logo tile, links and the account menu (Profile, Settings, Log out).
+    Include in <head>; the markup is _portal_header.html. -#}
+<style>
+    /* Shared portal header: a solid teal bar with a near-black line under it, a white logo tile, the current page
+       as a yellow pill and a white account button. Teal #167a85 keeps white text readable (5:1). */
+    .hr-header { background: #167a85; border-bottom: 3px solid #111418; }
+    .hr-header-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; min-height: 68px; }
+    .hr-brand { display: flex; align-items: center; gap: 12px; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 19px; letter-spacing: -0.01em; }
+    .hr-brand:hover { color: #ffffff; }
+    .hr-brand:focus-visible, .hr-links a:focus-visible { outline: 3px solid #ffd84d; outline-offset: 2px; }
+    .hr-mark { width: 38px; height: 38px; border-radius: 12px; background: #ffffff; color: #167a85; border: 2px solid #111418; box-shadow: 0 3px 0 #111418; display: flex; align-items: center; justify-content: center; }
+    .hr-links { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+    .hr-links a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; color: #ffffff; font-size: 15px; font-weight: 600; text-decoration: none; border: 2px solid transparent; }
+    .hr-links a:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
+    .hr-links a[aria-current="page"] { background: #fff3c4; color: #111418; border-color: #111418; box-shadow: 0 2px 0 #111418; }
+    .hr-right { display: flex; align-items: center; gap: 12px; }
+    /* account: a thin divider, a soft avatar, the name with the role under it, a small arrow. No outline. */
+    .hr-divider { width: 1.5px; height: 32px; background: rgba(255, 255, 255, 0.3); }
+    .hr-account {
+      display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 10px 4px 4px;
+      border: 0; border-radius: 14px; background: transparent; color: #ffffff; font: inherit; text-align: left;
+      transition: background-color 0.15s ease;
+    }
+    .hr-account:hover { background: rgba(255, 255, 255, 0.12); }
+    .hr-account[aria-expanded="true"] { background: rgba(255, 255, 255, 0.18); }
+    .hr-account:focus-visible { outline: 3px solid #ffd84d; outline-offset: 2px; }
+    .hr-avatar { width: 40px; height: 40px; border-radius: 50%; background: #fde4de; color: #9b2c1c; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; letter-spacing: 0.02em; }
+    .hr-account-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+    .hr-account-name { font-weight: 700; font-size: 15px; }
+    .hr-account-role { font-size: 12.5px; color: #d5ecee; }
+    .hr-chevron { color: #d5ecee; transition: transform 0.15s ease; }
+    .hr-account[aria-expanded="true"] .hr-chevron { transform: rotate(180deg); }
+    .hr-menu { min-width: 220px; padding: 8px; border: 2px solid #111418; border-radius: 16px; box-shadow: 0 5px 0 #111418; font-family: inherit; }
+    .hr-menu .dropdown-item { display: flex; align-items: center; gap: 10px; min-height: 42px; border-radius: 10px; color: #111418; font-weight: 500; }
+    .hr-menu .dropdown-item svg { color: #13666f; flex: none; }
+    .hr-menu .dropdown-item:hover, .hr-menu .dropdown-item:focus { background: #e2f2f3; color: #13666f; }
+    .hr-menu .dropdown-item.is-logout, .hr-menu .dropdown-item.is-logout svg { color: #9b1c1c; }
+    .hr-menu .dropdown-item.is-logout:hover, .hr-menu .dropdown-item.is-logout:focus { background: #fde4e4; color: #9b1c1c; }
+    .hr-menu-head { padding: 6px 10px 10px; border-bottom: 1px solid #e6eff0; margin-bottom: 6px; }
+    .hr-menu-head strong { display: block; font-size: 14px; }
+    .hr-menu-head span { font-size: 12px; color: #5b666c; }
+    /* the app's name first, the portal's name under it in small caps */
+    .hr-logo { width: 42px; height: 42px; }
+    .hr-logo svg { display: block; }
+    .hr-brand-text { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
+    .hr-app { font-size: 19px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+    .hr-portal-name { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; color: #d5ecee;
+                      font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+    /* a thin line between the brand and the links */
+    @media (min-width: 768px) { .hr-header nav { padding-left: 18px; border-left: 1.5px solid rgba(255, 255, 255, 0.3); } }
+    .hr-left { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; min-width: 0; }
+    /* notched phones in landscape: keep the bar's contents clear of the notch */
+    .hr-header-in { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+    /* the bar spans the whole window: logo at the far left, account at the far right */
+    @media (min-width: 768px) { .hr-header-in { padding-left: max(28px, env(safe-area-inset-left)); padding-right: max(28px, env(safe-area-inset-right)); } }
+
+    /* Phones and small tablets: brand left and account right on one row, the links in a strip below it
+       (it scrolls sideways if a portal ever has more links than fit). */
+    @media (max-width: 767.98px) {
+      .hr-header-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; min-height: 0; padding-top: 10px; }
+      .hr-left { display: contents; }
+      .hr-brand { grid-column: 1; grid-row: 1; min-width: 0; font-size: 18px; }
+      .hr-app { overflow: hidden; text-overflow: ellipsis; }
+      .hr-mark { flex: none; }
+      .hr-right { grid-column: 2; grid-row: 1; }
+      .hr-header nav { grid-column: 1 / -1; grid-row: 2; min-width: 0; margin: 0 -12px; }
+      .hr-links { overflow-x: auto; padding: 8px 12px 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+      .hr-links::-webkit-scrollbar { display: none; }
+      .hr-links a { min-height: 44px; white-space: nowrap; }
+      .hr-menu .dropdown-item { min-height: 48px; }
+    }
+    /* phones on their side: one slim row (brand, links, account), so the short screen keeps its height for the page */
+    @media (max-width: 767.98px) and (max-height: 500px) and (orientation: landscape) {
+      .hr-header-in { grid-template-columns: auto minmax(0, 1fr) auto; padding-top: 0; min-height: 56px; }
+      .hr-header nav { grid-column: 2; grid-row: 1; margin: 0; }
+      .hr-right { grid-column: 3; }
+      .hr-links { padding: 0 4px; }
+      .hr-account-text { display: none; }
+      .hr-account { min-height: 44px; padding-right: 8px; }
+      .hr-avatar { width: 34px; height: 34px; }
+    }
+    @media (max-width: 575.98px) { .hr-account-text, .hr-divider { display: none; } .hr-account { padding-right: 8px; } }
+    /* touch screens: no hover lift, so a tapped button doesn't stay raised */
+    @media (hover: none) { .hr-account:hover { background: transparent; } }
+    @media (prefers-reduced-motion: reduce) { .hr-chevron, .hr-account { transition: none; } .hr-account:hover, .hr-account[aria-expanded="true"] { transform: none; } }
+</style>

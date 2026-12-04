@@ -1,7 +1,17 @@
-{# Tuni chat widget. Include once per page, with policy_chat.css in <head> and policy_chat.js after it. #}
+{# Tuni chat. Include once per page, with policy_chat.css in <head> and policy_chat.js after it.
+   tuni_mode = "floating" (default): a round button in the corner opens a small chat panel.
+   tuni_mode = "page": the chat fills the page. Before the first message: three big first questions and twelve smaller ones. #}
 {% set tuni_avatar = url_for('policy_chat.static', filename='policy_chat/tuni.svg') %}
-<div class="tuni-root">
-  <section id="tuni-panel" class="tuni-panel" role="dialog" aria-label="Tuni chat" hidden
+{% set tuni_page = (tuni_mode | default('floating')) == 'page' %}
+{% set tuni_questions = [
+  ["How much can I borrow?", "Who can apply?", "What documents do I need?", "How long can I pay it back?", "Is there interest?"],
+  ["Salary Loan or Emergency Loan?", "Who approves my loan?", "How are payments deducted?", "Can I borrow for a calamity?", "How do I apply?"],
+  ["Can I apply if I still have a loan?", "How much for a team leader?", "What counts as an emergency?", "When will I get the money?", "Can I pay it off early?"],
+] %}
+<div class="tuni-root{% if tuni_page %} tuni-root-page{% endif %}">
+  <section id="tuni-panel" class="tuni-panel{% if tuni_page %} tuni-page{% endif %}"
+           {% if tuni_page %}aria-label="Tuni chat"{% else %}role="dialog" aria-label="Tuni chat" hidden{% endif %}
+           data-mode="{{ 'page' if tuni_page else 'floating' }}"
            data-ask-url="{{ url_for('policy_chat.ask') }}" data-avatar="{{ tuni_avatar }}">
     <header class="tuni-header">
       <span class="tuni-header-avatar"><img src="{{ tuni_avatar }}" alt=""></span>
@@ -9,10 +19,53 @@
         <strong>Tuni</strong>
         <small>Loan policy helper · HR Manual 3.17</small>
       </span>
-      <button type="button" class="tuni-close" aria-label="Close chat">✕</button>
+      {% if not tuni_page %}
+      <button type="button" class="tuni-expand" aria-label="Bigger chat" aria-pressed="false">
+        <svg class="is-grow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+        <svg class="is-shrink" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>
+      </button>
+      <button type="button" class="tuni-close" aria-label="Close chat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      {% endif %}
     </header>
 
+    {% if tuni_page %}
+    <p class="tuni-reassure">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+      <span>Based on the HR Manual (CPFI-HRM-OT-05). HR approves every loan. Please don't type personal details.</span>
+    </p>
+    {% endif %}
     <div id="tuni-messages" class="tuni-messages" aria-live="polite">
+      {% if tuni_page %}
+      <div class="tuni-hero">
+        <div class="tuni-hero-head">
+          <img class="tuni-hero-avatar" src="{{ tuni_avatar }}" alt="">
+          <div>
+            <h1 class="tuni-hero-title">Ask Tuni anything about company loans</h1>
+            <p class="tuni-hero-sub">The Salary Loan and the Emergency Loan, straight from the HR Manual.
+              Pick a question or type your own.</p>
+          </div>
+        </div>
+        {% set tuni_all = tuni_questions | sum(start=[]) %}
+        <div class="tuni-starters" role="group" aria-label="Start with one of these">
+          {% for question in tuni_all[:3] %}
+          <button type="button" class="tuni-chip tuni-starter is-{{ loop.cycle('teal', 'yellow', 'white') }}">{{ question }}<svg class="tuni-starter-arrow" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+          {% endfor %}
+        </div>
+        {#- The other twelve drift slowly sideways in three rows (the middle one the other way); they pause under
+            the pointer or keyboard focus, and stand still when the device asks for reduced motion. Each row is
+            written twice so the loop has no gap; the copy is hidden from screen readers and skipped by Tab. -#}
+        <div class="tuni-more" role="group" aria-label="More questions">
+          {% for row in [tuni_all[3:7], tuni_all[7:11], tuni_all[11:15]] %}
+          <div class="tuni-marquee{% if loop.index == 2 %} is-reverse{% endif %}">
+            <div class="tuni-track">
+              <div class="tuni-track-set">{% for question in row %}<button type="button" class="tuni-chip">{{ question }}</button>{% endfor %}</div>
+              <div class="tuni-track-copy" aria-hidden="true">{% for question in row %}<button type="button" class="tuni-chip" tabindex="-1">{{ question }}</button>{% endfor %}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% else %}
       <div class="tuni-row tuni-row-bot">
         <img class="tuni-row-avatar" src="{{ tuni_avatar }}" alt="">
         <div class="tuni-bubble tuni-bubble-bot">
@@ -25,19 +78,25 @@
         <button type="button" class="tuni-chip">Who can apply?</button>
         <button type="button" class="tuni-chip">What documents do I need?</button>
       </div>
+      {% endif %}
     </div>
-
-    <p class="tuni-note">Based on the HR Manual (CPFI-HRM-OT-05). HR approves every loan. Please don't type personal details.</p>
 
     <form id="tuni-form" class="tuni-form" autocomplete="off">
       <label class="visually-hidden" for="tuni-input">Your question</label>
-      <input id="tuni-input" class="tuni-input" type="text" maxlength="500" placeholder="Type your question…">
+      <input id="tuni-input" class="tuni-input" type="text" maxlength="500"
+             placeholder="{{ 'Message Tuni…' if tuni_page else 'Type your question…' }}">
       <button id="tuni-send" class="tuni-send" type="submit" aria-label="Send">➤</button>
     </form>
+
+    {% if not tuni_page %}
+    <p class="tuni-note">Based on the HR Manual (CPFI-HRM-OT-05). HR approves every loan. Please don't type personal details.</p>
+    {% endif %}
   </section>
 
+  {% if not tuni_page %}
   <button id="tuni-launcher" class="tuni-launcher" type="button" aria-label="Ask Tuni about company loans"
           aria-controls="tuni-panel" aria-expanded="false">
     <img src="{{ tuni_avatar }}" alt="">
   </button>
+  {% endif %}
 </div>
