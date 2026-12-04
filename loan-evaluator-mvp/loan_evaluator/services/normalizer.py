@@ -60,6 +60,13 @@ class SheetGrid:
     total_rows: int
     total_cols: int
     spans: dict[tuple[int, int], tuple[int, int]] = field(default_factory=dict)  # merged cell -> (first, last) col
+    # (row, first col) -> last col of a merged block with nothing in it. Written into rows that hold data, so a
+    # row like "A8:E8=(merged, empty)" shows the AI it continues the employee in the row above (salary cards
+    # laid out as a table, one row per pay period). Not cells: the evidence check never matches them.
+    blank_spans: dict[tuple[int, int], int] = field(default_factory=dict)
+
+
+BLANK_MERGED = "(merged, empty)"
 
 
 @dataclass
@@ -189,19 +196,23 @@ def _read_xlsx(data: bytes, limits: NormalizeLimits) -> tuple[list[SheetGrid], i
                 for c, value in enumerate(row, start=1):
                     if not _is_blank(value):
                         cells[(r, c)] = value
+        blank_spans: dict[tuple[int, int], int] = {}
         for merged in ws.merged_cells.ranges:
             anchor = cells.get((merged.min_row, merged.min_col))
             if anchor is None:
                 anchor = ws.cell(merged.min_row, merged.min_col).value
-            if _is_blank(anchor):
-                continue
             last_col = min(merged.max_col, read_cols)
+            if _is_blank(anchor):
+                for r in range(merged.min_row, min(merged.max_row, read_rows) + 1):
+                    if merged.min_col <= read_cols and last_col > merged.min_col:
+                        blank_spans[(r, merged.min_col)] = last_col
+                continue
             for r in range(merged.min_row, min(merged.max_row, read_rows) + 1):
                 for c in range(merged.min_col, last_col + 1):
                     cells[(r, c)] = anchor
                     spans[(r, c)] = (merged.min_col, last_col)
         grids.append(SheetGrid(ws.title, ws.sheet_state != "visible", cells,
-                               read_rows, read_cols, total_rows, total_cols, spans))
+                               read_rows, read_cols, total_rows, total_cols, spans, blank_spans))
 
     _mark_uncomputed_formulas(data, grids)
     return grids, max(0, len(workbook.worksheets) - limits.max_sheets)
@@ -253,19 +264,24 @@ def _read_xls(data: bytes, limits: NormalizeLimits) -> tuple[list[SheetGrid], in
                 value = _xls_value(book, sheet, r, c)
                 if not _is_blank(value):
                     cells[(r + 1, c + 1)] = value
+        blank_spans: dict[tuple[int, int], int] = {}
         for rlo, rhi, clo, chi in getattr(sheet, "merged_cells", []) or []:
             anchor = cells.get((rlo + 1, clo + 1))
             if anchor is None and rlo < sheet.nrows and clo < sheet.row_len(rlo):
                 anchor = _xls_value(book, sheet, rlo, clo)
-            if _is_blank(anchor):
-                continue
             last_col = min(chi, read_cols)  # xlrd ranges are 0-based and end-exclusive
+            if _is_blank(anchor):
+                for r in range(rlo, min(rhi, read_rows)):
+                    if clo < read_cols and last_col > clo + 1:
+                        blank_spans[(r + 1, clo + 1)] = last_col
+                continue
             for r in range(rlo, min(rhi, read_rows)):
                 for c in range(clo, last_col):
                     cells[(r + 1, c + 1)] = anchor
                     spans[(r + 1, c + 1)] = (clo + 1, last_col)
         hidden = getattr(sheet, "visibility", 0) != 0
-        grids.append(SheetGrid(sheet.name, hidden, cells, read_rows, read_cols, sheet.nrows, sheet.ncols, spans))
+        grids.append(SheetGrid(sheet.name, hidden, cells, read_rows, read_cols, sheet.nrows, sheet.ncols, spans,
+                               blank_spans))
     return grids, max(0, len(sheets) - limits.max_sheets)
 
 
@@ -326,6 +342,7 @@ def _spreadsheet_document(
         'Each line is one row: "<sheet> R<row>: <cell>=<value> | ...". Text is in double quotes; numbers and '
         "dates are unquoted (dates as YYYY-MM-DD). Empty cells are left out, and merged cells repeat their value "
         "in every cell they cover, written once as a range (J4:L4=\"SSS\" means J4, K4 and L4 all hold \"SSS\"). "
+        f"A merged block with nothing in it is written {BLANK_MERGED} (A8:E8={BLANK_MERGED}). "
         f"Cite evidence locations as <sheet>!<cell>, for example {example}."
     ]
     used = len(lines[0])
@@ -342,6 +359,9 @@ def _spreadsheet_document(
         by_row: dict[int, list[tuple[int, Any]]] = {}
         for (r, c), value in grid.cells.items():
             by_row.setdefault(r, []).append((c, value))
+        for (r, c), _last in grid.blank_spans.items():
+            if r in by_row and not any(col == c for col, _ in by_row[r]):  # only in rows that hold data
+                by_row[r].append((c, _BlankMerged()))
         for r in sorted(by_row):
             line = f"{grid.name} R{r}: " + " | ".join(_row_parts(grid, r, sorted(by_row[r])))
             if used + len(line) > limits.max_chars:
@@ -361,11 +381,20 @@ def _spreadsheet_document(
     return doc
 
 
+class _BlankMerged:
+    """Placeholder for a merged block with nothing in it, only while writing the row."""
+
+
 def _row_parts(grid: SheetGrid, r: int, row: list[tuple[int, Any]]) -> list[str]:
     parts: list[str] = []
     covered_until = 0
     for c, value in row:
         if c <= covered_until:
+            continue
+        if isinstance(value, _BlankMerged):
+            last = grid.blank_spans[(r, c)]
+            parts.append(f"{get_column_letter(c)}{r}:{get_column_letter(last)}{r}={BLANK_MERGED}")
+            covered_until = last
             continue
         first, last = grid.spans.get((r, c), (c, c))
         if last > c:

@@ -17,21 +17,17 @@
 </div>
 {%- endmacro %}
 
-{% macro select(name, label, col, options) -%}
-<div class="{{ col }}">
-  <label class="form-label" for="f-{{ name }}">{{ label }}</label>
-  <select class="form-select le-input" id="f-{{ name }}" name="{{ name }}" data-field="{{ name }}"
-          aria-describedby="h-{{ name }}">
-    <option value="">—</option>
-    {%- for value, text in options %}
-    <option value="{{ value }}">{{ text }}</option>
-    {%- endfor %}
-  </select>
-  <div class="le-hint" id="h-{{ name }}"></div>
-</div>
+{#- Read from the salary card but not shown: the server needs them to turn amounts into monthly ones. -#}
+{% macro hidden(name) -%}
+<input type="hidden" id="f-{{ name }}" name="{{ name }}" data-field="{{ name }}" data-hidden-field>
 {%- endmacro %}
 
-{% block title %}Read a salary card{% endblock %}
+{% set terms = policy.allowed_terms %}
+{% set terms_text = (terms[:-1] | join(", ")) ~ (" or " if terms | length > 1 else "") ~ terms[-1] %}
+{% set rules = policy.optional_rules %}
+{% set products = policy.products %}
+
+{% block title %}Salary card and loan verdict{% endblock %}
 
 {% block head %}
 {{ super() }}
@@ -48,8 +44,9 @@
      data-max-mb="{{ max_upload_mb }}">
 
   <header class="le-intro">
-    <h1 class="le-title">Read a salary card</h1>
-    <p class="le-lede">Upload one employee's payslip in any layout. The details below fill in for you to check and correct.</p>
+    <h1 class="le-title">Read a salary card, then assess a loan</h1>
+    <p class="le-lede">Upload one employee's payslip in any layout. The details fill in for you to check, and the
+      verdict shows right away how much the employee can borrow and for how long, without being overburdened.</p>
   </header>
 
   <div class="row g-4 g-xl-5">
@@ -75,6 +72,7 @@
           <div class="le-stat is-review"><strong id="le-count-review">0</strong><span>to check</span></div>
           <div class="le-stat"><strong id="le-count-missing">0</strong><span>not found</span></div>
           <p class="le-meta" id="le-meta"></p>
+          <button class="btn le-btn-quiet w-100" type="button" id="le-jump-assess">See the confidence and verdict ↓</button>
         </div>
 
         {% if debug_preview %}
@@ -86,99 +84,273 @@
       </div>
     </aside>
 
-    <section class="col-lg-8" aria-label="Salary card details">
-      <div class="le-alerts" id="le-alerts" aria-live="polite"></div>
+    <div class="col-lg-8">
+      <section aria-label="Salary card details">
+        <div class="le-alerts" id="le-alerts" aria-live="polite"></div>
 
-      <form id="le-form" class="le-form" autocomplete="off" novalidate>
-        <fieldset class="le-section">
-          <legend>Employee</legend>
-          <div class="row g-3">
-            {{ field("employee_number", "Employee number", "col-sm-4") }}
-            {{ field("employee_name", "Employee name", "col-sm-8") }}
-            {{ field("job_grade", "Job grade", "col-sm-3") }}
-            {{ field("position", "Position", "col-sm-5") }}
-            {{ field("department", "Department", "col-sm-4") }}
-            {{ field("pay_period_start", "Pay period start", "col-sm-4", "date") }}
-            {{ field("pay_period_end", "Pay period end", "col-sm-4", "date") }}
-            {{ select("pay_frequency", "Pay frequency", "col-sm-4",
-                      [("monthly", "Monthly"), ("semi_monthly", "Semi-monthly"), ("weekly", "Weekly"), ("unknown", "Unknown")]) }}
-          </div>
-        </fieldset>
-
-        <fieldset class="le-section">
-          <legend>Salary</legend>
-          <div class="row g-3">
-            {{ field("basic_salary", "Basic salary", "col-sm-6", "money") }}
-            {{ select("basic_salary_basis", "Basic salary is", "col-sm-6",
-                      [("monthly", "Monthly rate"), ("per_cutoff", "Per cutoff"), ("daily_rate", "Daily rate")]) }}
-            {{ field("gross_pay", "Gross pay", "col-sm-4", "money") }}
-            {{ field("total_deductions", "Total deductions", "col-sm-4", "money") }}
-            {{ field("net_pay", "Net pay", "col-sm-4", "money") }}
-          </div>
-          <p class="le-totals is-skipped" id="le-totals">The totals check runs when gross pay, total deductions and net pay are filled in.</p>
-        </fieldset>
-
-        <fieldset class="le-section">
-          <legend>Existing loans</legend>
-          <div class="table-responsive">
-            <table class="table le-table align-middle mb-0">
-              <thead>
-                <tr><th scope="col">Loan</th><th scope="col">Has loan</th><th scope="col">Deducted this period</th>
-                    <th scope="col">Balance</th></tr>
-              </thead>
-              <tbody>
-                {% for key, label in [("sss", "SSS Loan"), ("pagibig", "Pag-IBIG Loan"),
-                                      ("company", "Company Loan / Cash Advance"), ("other", "Other loan (unclassified)")] %}
-                <tr data-loan="{{ key }}">
-                  <th scope="row">{{ label }}<div class="le-src" data-role="source"></div></th>
-                  <td>
-                    <select class="form-select form-select-sm le-input" data-role="has" aria-label="{{ label }}: has loan">
-                      <option value="">—</option><option value="yes">Yes</option><option value="no">No</option>
-                    </select>
-                  </td>
-                  <td><input class="form-control form-control-sm le-input le-num" data-role="amount" type="number"
-                             step="0.01" inputmode="decimal" aria-label="{{ label }}: deducted this period"></td>
-                  <td><input class="form-control form-control-sm le-input le-num" data-role="balance" type="number"
-                             step="0.01" inputmode="decimal" aria-label="{{ label }}: balance"></td>
-                </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </fieldset>
-
-        <fieldset class="le-section">
-          <legend>Taxes and contributions</legend>
-          <div class="row g-3">
-            {% for key, label in [("withholding_tax", "Withholding tax"), ("sss", "SSS"),
-                                  ("philhealth", "PhilHealth"), ("pagibig", "Pag-IBIG")] %}
-            <div class="col-6 col-md-3">
-              <label class="form-label" for="c-{{ key }}">{{ label }}</label>
-              <input class="form-control le-input le-num" id="c-{{ key }}" data-contribution="{{ key }}" type="number"
-                     step="0.01" inputmode="decimal" aria-describedby="hc-{{ key }}">
-              <div class="le-hint" id="hc-{{ key }}"></div>
+        <form id="le-form" class="le-form" autocomplete="off" novalidate>
+          <fieldset class="le-section">
+            <legend>Employee</legend>
+            <div class="row g-3">
+              {{ field("employee_number", "Employee number", "col-sm-4") }}
+              {{ field("employee_name", "Employee name", "col-sm-8") }}
+              {{ field("position", "Position", "col-sm-7") }}
+              {{ field("department", "Department", "col-sm-5") }}
+              {% if policy.job_levels %}
+              <div class="col-sm-5">
+                <label class="form-label" for="f-job_level">Job level</label>
+                <select class="form-select le-job-level" id="f-job_level" aria-describedby="h-job_level">
+                  {%- for level in policy.job_levels %}
+                  <option value="{{ level.key }}"{% if level.key == policy.default_job_level %} selected{% endif %}>{{ level.label }}</option>
+                  {%- endfor %}
+                </select>
+                <div class="le-hint" id="h-job_level"></div>
+              </div>
+              <p class="col-sm-7 le-subhint le-level-note">Sets the loan maximums in the policy. It follows the
+                position or payroll group on the salary card; change it if it's wrong.</p>
+              {% endif %}
+              {{ hidden("pay_frequency") }}
             </div>
-            {% endfor %}
-          </div>
-        </fieldset>
+          </fieldset>
 
-        <fieldset class="le-section">
-          <legend>Other deductions</legend>
-          <div class="table-responsive">
-            <table class="table le-table align-middle mb-2">
-              <thead>
-                <tr><th scope="col">Label on the payslip</th><th scope="col">Category</th>
-                    <th scope="col">Amount</th><th scope="col"><span class="visually-hidden">Remove</span></th></tr>
-              </thead>
-              <tbody id="le-other-body">
-                <tr class="le-empty-row"><td colspan="4">No other deductions.</td></tr>
-              </tbody>
-            </table>
+          <fieldset class="le-section">
+            <legend>Salary</legend>
+            <div class="row g-3">
+              {{ field("basic_salary", "Basic salary", "col-6 col-md-3", "money") }}
+              {{ field("gross_pay", "Gross pay", "col-6 col-md-3", "money") }}
+              {{ field("total_deductions", "Total deductions", "col-6 col-md-3", "money") }}
+              {{ field("net_pay", "Net pay", "col-6 col-md-3", "money") }}
+              {{ hidden("basic_salary_basis") }}
+            </div>
+            <p class="le-totals is-skipped" id="le-totals">The totals check runs when gross pay, total deductions and net pay are filled in.</p>
+          </fieldset>
+
+          <fieldset class="le-section">
+            <legend>Existing loans</legend>
+            <div class="table-responsive">
+              <table class="table le-table align-middle mb-0">
+                <thead>
+                  <tr><th scope="col">Loan</th><th scope="col">Has loan</th><th scope="col">Deducted this period</th>
+                      <th scope="col">Balance</th></tr>
+                </thead>
+                <tbody>
+                  {% for key, label in [("sss", "SSS Loan"), ("pagibig", "Pag-IBIG Loan"),
+                                        ("salary_loan", "Company Salary Loan"), ("emergency_loan", "Company Emergency Loan"),
+                                        ("company", "Other Company Loan / Cash Advance"), ("other", "Other loan (unclassified)")] %}
+                  <tr data-loan="{{ key }}" data-label="{{ label }}">
+                    <th scope="row">
+                      {{ label }}
+                      <div class="le-src" data-role="source"></div>
+                    </th>
+                    <td>
+                      <select class="form-select form-select-sm le-input" data-role="has" aria-label="{{ label }}: has loan">
+                        <option value="">—</option><option value="yes">Yes</option><option value="no">No</option>
+                      </select>
+                    </td>
+                    <td><input class="form-control form-control-sm le-input le-num" data-role="amount" type="number"
+                               step="0.01" inputmode="decimal" aria-label="{{ label }}: deducted this period"></td>
+                    <td><input class="form-control form-control-sm le-input le-num" data-role="balance" type="number"
+                               step="0.01" inputmode="decimal" aria-label="{{ label }}: balance"></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </fieldset>
+
+          <fieldset class="le-section">
+            <legend>Taxes and contributions</legend>
+            <p class="le-subhint le-gov-note">Anything the salary card doesn't show fills in from the government tables,
+              based on the salary: BIR withholding tax (TRAIN), SSS, PhilHealth and Pag-IBIG employee shares.</p>
+            <div class="row g-3">
+              {% for key, label in [("withholding_tax", "Withholding tax"), ("sss", "SSS"),
+                                    ("philhealth", "PhilHealth"), ("pagibig", "Pag-IBIG")] %}
+              <div class="col-6 col-md-3">
+                <label class="form-label" for="c-{{ key }}">{{ label }}</label>
+                <input class="form-control le-input le-num" id="c-{{ key }}" data-contribution="{{ key }}" type="number"
+                       step="0.01" inputmode="decimal" aria-describedby="hc-{{ key }}">
+                <div class="le-hint" id="hc-{{ key }}"></div>
+              </div>
+              {% endfor %}
+            </div>
+          </fieldset>
+
+          <fieldset class="le-section">
+            <legend>Other deductions</legend>
+            <div class="table-responsive">
+              <table class="table le-table align-middle mb-2">
+                <thead>
+                  <tr><th scope="col">Label on the payslip</th><th scope="col">Category</th>
+                      <th scope="col">Amount</th>
+                      <th scope="col"><span class="visually-hidden">Remove</span></th></tr>
+                </thead>
+                <tbody id="le-other-body">
+                  <tr class="le-empty-row"><td colspan="4">No other deductions.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <button class="btn btn-sm le-btn-quiet" type="button" id="le-add-other">Add a deduction</button>
+          </fieldset>
+        </form>
+      </section>
+
+      <section class="le-assess" id="le-assess" aria-labelledby="le-assess-title"
+               data-assess-url="{{ url_for('loan_evaluator.assess') }}"
+               data-explain-url="{{ url_for('loan_evaluator.assess_explanation') }}"
+               data-question-url="{{ url_for('loan_evaluator.policy_question') }}"
+               data-limit-percent="{{ policy.limit_percent }}"
+               data-pay-label="{{ policy.pay_base_label }}">
+        <div class="le-assess-head">
+          <div>
+            <h2 class="le-assess-title" id="le-assess-title">Confidence and loan verdict</h2>
+            <p class="le-policy-line">
+              {% if policy.is_sample %}<span class="le-sample" title="{{ policy.note or '' }}">Sample policy</span>{% endif %}
+              {% if products %}
+              Total deductions up to <strong>{{ policy.limit_percent }}</strong> of monthly {{ policy.pay_base_label }}.
+              {% for product in products %}<span class="le-policy-product">{{ product.name }}: {{ product.term_months }} months
+              {%- if product.installments_per_month == 2 %} in {{ product.installment_count }} semi-monthly installments{% endif %},
+              {{ product.interest_text }}.</span> {% endfor %}
+              {% else %}
+              Loan deductions up to <strong>{{ policy.limit_percent }}</strong> of monthly {{ policy.pay_base_label }},
+              paid over {{ terms_text }} months{% if policy.interest.method == "none" %}, no interest{% endif %}.
+              {% endif %}
+            </p>
+            {% if not policy.is_sample %}<p class="le-policy-source">{{ policy.name }} · {{ policy.version }}</p>{% endif %}
           </div>
-          <button class="btn btn-sm le-btn-quiet" type="button" id="le-add-other">Add a deduction</button>
-        </fieldset>
-      </form>
-    </section>
+        </div>
+
+        <p class="le-assess-empty" id="le-assess-empty">Read a salary card above. How sure the AI is about the pay
+          and deductions, and the verdict, show here right away.</p>
+
+        <div class="le-conf" id="le-conf" hidden>
+          <div class="le-conf-head">
+            <h3 class="le-conf-title">Pay and deductions</h3>
+            <span class="le-conf-col" aria-hidden="true">Confidence</span>
+          </div>
+          {% for key, label, hint in [("pay_base", "Net pay before loans", "monthly: gross pay minus tax and contributions"),
+                                      ("existing_deductions", "Existing deductions", "SSS, Pag-IBIG and company loans"),
+                                      ("other_deductions", "Other deductions", "unclassified loans and other deductions")] %}
+          <div class="le-conf-row" data-conf-row="{{ key }}" data-hint="{{ hint }}">
+            <div class="le-conf-figure">
+              <span class="le-conf-label">{{ label }}</span>
+              <span class="le-conf-amount" data-conf-amount>—</span>
+              <span class="le-conf-sub" data-conf-sub>{{ hint }}</span>
+            </div>
+            <div class="le-conf-meter">
+              <div class="le-conf-track" aria-hidden="true"><span class="le-conf-fill" data-conf-fill></span></div>
+              <span class="le-conf-status" data-conf-status></span>
+            </div>
+            <ul class="le-conf-reasons" data-conf-reasons></ul>
+          </div>
+          {% endfor %}
+          <details class="le-recon" id="le-recon" hidden>
+            <summary>Why these differ from the payslip's net pay and total deductions</summary>
+            <p class="le-recon-intro">The loan limit is worked out on net pay <em>before</em> loans. The payslip's
+              net pay is what's left after every deduction, and its total deductions include SSS, PhilHealth and
+              Pag-IBIG, which come out of the pay here instead.</p>
+            <p class="le-recon-note" id="le-recon-note" hidden></p>
+            <table class="le-recon-table"><tbody id="le-recon-body"></tbody></table>
+            <p class="le-recon-printed" id="le-recon-printed"></p>
+          </details>
+          <p class="le-conf-note">Below {{ (threshold * 100) | round | int }}% confidence, or when a figure was converted
+            or a lender isn't named, the bar turns orange: check it against the payslip, then press <strong>Check</strong>.</p>
+          <details class="le-adjust">
+            <summary>Type a monthly figure instead</summary>
+            <div class="le-adjust-grid">
+              {% for key, label in [("pay_base", policy.pay_base_long_label),
+                                    ("existing_deductions", "Monthly existing deductions"),
+                                    ("other_deductions", "Monthly other deductions"),
+                                    ("basic_salary", "Monthly basic salary")] %}
+              <div>
+                <label class="form-label" for="m-{{ key }}">{{ label }}</label>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text">₱</span>
+                  <input class="form-control le-num le-month-input" id="m-{{ key }}" data-month-input="{{ key }}"
+                         type="number" step="0.01" min="0" inputmode="decimal" disabled>
+                </div>
+                <div class="le-month-hint" data-month-hint="{{ key }}">
+                  {%- if key == "basic_salary" and rules.max_loan_multiple_of_basic is none %}For reference; this policy doesn't use it.{% endif -%}
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+            <p class="le-subhint">A figure you type replaces the one worked out from the salary card. Clear it to go back.</p>
+          </details>
+        </div>
+
+        <p class="le-status le-assess-status" id="le-assess-status" role="status" aria-live="polite"></p>
+        <div class="le-alerts" id="le-assess-alerts" aria-live="polite"></div>
+
+        <article class="le-verdict" id="le-verdict" hidden aria-labelledby="le-verdict-title">
+          <div class="le-verdict-head">
+            <span class="le-stamp" id="le-stamp"></span>
+            <span class="le-provisional" id="le-provisional" hidden></span>
+          </div>
+          <h3 class="le-verdict-title" id="le-verdict-title"></h3>
+          <p class="le-level-line" id="le-level-line" hidden></p>
+          <div class="le-products" id="le-products" hidden></div>
+
+          <div class="le-bar-block" id="le-bar-block">
+            <p class="le-bar-title">Where the pay goes each month</p>
+            <div class="le-bar" id="le-bar" role="img">
+              <span class="le-bar-seg is-existing" data-seg="existing"></span>
+              <span class="le-bar-seg is-new" data-seg="new"></span>
+              <span class="le-bar-seg is-room" data-seg="room"></span>
+              <span class="le-bar-limit" id="le-bar-limit"><span>{{ policy.limit_percent }} limit</span></span>
+            </div>
+            <ul class="le-bar-legend" id="le-bar-legend"></ul>
+          </div>
+
+          <dl class="le-numbers" id="le-numbers"></dl>
+
+          <div class="le-explain" id="le-explain">
+            <p class="le-explain-tag" id="le-explain-tag"></p>
+            <p class="le-explain-text" id="le-explain-text"></p>
+            <p class="le-explain-text" id="le-explain-offer"></p>
+            <p class="le-explain-source" id="le-explain-source"></p>
+            <p class="le-explain-note" id="le-explain-note" hidden></p>
+          </div>
+
+          <div class="le-checks" id="le-checks" hidden>
+            <h4 class="le-h4" id="le-checks-title">Check before deciding</h4>
+            <ul id="le-check-list"></ul>
+          </div>
+
+          <details class="le-largest" id="le-largest" hidden>
+            <summary>Largest loan for each term</summary>
+            <div class="table-responsive">
+              <table class="table le-table le-largest-table mb-0">
+                <thead>
+                  <tr><th scope="col">Term</th><th scope="col">Largest loan</th><th scope="col">A month</th>
+                      <th scope="col">Loan deductions</th><th scope="col">Pay left</th></tr>
+                </thead>
+                <tbody id="le-largest-body"></tbody>
+              </table>
+            </div>
+          </details>
+
+          <p class="le-final">AI reads the salary card and explains. The loan rules decide. HR makes the final decision.</p>
+        </article>
+
+        <div class="le-ask" id="le-ask">
+          <h3 class="le-ask-title">Ask about the loan policy</h3>
+          <form id="le-ask-form" novalidate>
+            <div class="input-group">
+              <input class="form-control" id="le-question" type="text" maxlength="300" autocomplete="off"
+                     aria-label="Question about the loan policy"
+                     placeholder="{{ 'e.g. What documents does an emergency loan need?' if products else 'e.g. What is the longest term?' }}">
+              <button class="btn le-btn-quiet" type="submit" id="le-ask-btn">Ask</button>
+            </div>
+          </form>
+          <div class="le-answer" id="le-answer" hidden aria-live="polite">
+            <p class="le-answer-text" id="le-answer-text"></p>
+            <p class="le-explain-source" id="le-answer-source"></p>
+            <p class="le-explain-note" id="le-answer-note" hidden></p>
+          </div>
+          <p class="le-subhint">Answers come only from the policy text{% if policy.is_sample %} (a sample for the demo){% endif %}. Anything it doesn't cover goes to HR.</p>
+        </div>
+      </section>
+    </div>
   </div>
 </div>
 {% endblock %}
@@ -186,4 +358,5 @@
 {% block scripts %}
 {{ super() }}
 <script src="{{ url_for('loan_evaluator.static', filename='loan_evaluator/loan_evaluator.js') }}" defer></script>
+<script src="{{ url_for('loan_evaluator.static', filename='loan_evaluator/assessment.js') }}" defer></script>
 {% endblock %}

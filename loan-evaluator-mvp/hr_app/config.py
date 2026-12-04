@@ -42,8 +42,10 @@ class Config:
     MAX_UPLOAD_MB = _env_int("MAX_UPLOAD_MB", 10)
     LOAN_EVALUATOR_DEBUG_PREVIEW = _env_flag("LOAN_EVALUATOR_DEBUG_PREVIEW")
 
-    # Tuni (policy chat). Uses the AI_PROVIDER and key settings above.
-    CHAT_TIMEOUT_SECONDS = _env_float("CHAT_TIMEOUT_SECONDS", 30.0)
+    # Loan assessment. Blank paths use the SAMPLE policy in loan_evaluator/policy/ (from the pitch deck).
+    LOAN_POLICY_RULES = os.getenv("LOAN_POLICY_RULES", "").strip()  # the numbers the math uses (.json)
+    LOAN_POLICY_TEXT = os.getenv("LOAN_POLICY_TEXT", "").strip()  # the text the AI quotes (.md)
+    EXPLANATION_LANGUAGE = os.getenv("EXPLANATION_LANGUAGE", "en").strip() or "en"  # en, or tl for Taglish
 
     # Flask rejects request bodies above this. The extra 256 KB covers multipart overhead,
     # so a file of exactly MAX_UPLOAD_MB still gets through; the route checks the file itself.

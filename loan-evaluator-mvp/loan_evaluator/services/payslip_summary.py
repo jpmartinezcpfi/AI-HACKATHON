@@ -1,5 +1,9 @@
 """Turn a validated extraction into what the form needs: field states, loan rows, contributions,
-other deductions, and a totals check. Kept separate so the loan-eligibility step can reuse it."""
+other deductions, and a totals check. Kept separate so the loan-eligibility step can reuse it.
+
+Company loans are split by their label: a "Salary Loan" or an "Emergency Loan" from the company gets its
+own row, because the loan policy treats a loan of the same type still being paid differently."""
+import re
 from datetime import date
 from decimal import Decimal
 from enum import Enum
@@ -10,11 +14,19 @@ from .evidence_check import FieldCheck
 
 TOLERANCE = Decimal("1.00")
 
+_GOVERNMENT = re.compile(r"\b(?:sss|pag-?ibig|hdmf|gsis|philhealth)\b", re.IGNORECASE)
+SALARY_LOAN_LABEL = re.compile(r"\bsal(?:ary|\.)?\s*(?:loan|ln)\b", re.IGNORECASE)
+EMERGENCY_LOAN_LABEL = re.compile(r"\bemerg(?:ency|\.)?\s*(?:loan|ln)?\b", re.IGNORECASE)
+# (key, label, categories, label pattern): a line goes to the first row that takes its category and label.
 LOAN_ROWS = (
-    ("sss", "SSS Loan", (C.SSS_SALARY_LOAN, C.SSS_CALAMITY_LOAN)),
-    ("pagibig", "Pag-IBIG Loan", (C.PAGIBIG_MPL, C.PAGIBIG_CALAMITY_LOAN, C.PAGIBIG_HOUSING_LOAN)),
-    ("company", "Company Loan / Cash Advance", (C.COMPANY_LOAN, C.CASH_ADVANCE, C.COOP_LOAN)),
-    ("other", "Other loan (unclassified)", (C.OTHER_LOAN,)),
+    ("sss", "SSS Loan", (C.SSS_SALARY_LOAN, C.SSS_CALAMITY_LOAN), None),
+    ("pagibig", "Pag-IBIG Loan", (C.PAGIBIG_MPL, C.PAGIBIG_CALAMITY_LOAN, C.PAGIBIG_HOUSING_LOAN), None),
+    # A "Salary Loan" or "Emergency Loan" that names no lender (SSS, Pag-IBIG/HDMF, GSIS) is the company's.
+    ("salary_loan", "Company Salary Loan", (C.COMPANY_LOAN, C.OTHER_LOAN), SALARY_LOAN_LABEL),
+    ("emergency_loan", "Company Emergency Loan", (C.COMPANY_LOAN, C.CASH_ADVANCE, C.OTHER_LOAN),
+     EMERGENCY_LOAN_LABEL),
+    ("company", "Other Company Loan / Cash Advance", (C.COMPANY_LOAN, C.CASH_ADVANCE, C.COOP_LOAN), None),
+    ("other", "Other loan (unclassified)", (C.OTHER_LOAN,), None),
 )
 CONTRIBUTION_ROWS = (
     ("withholding_tax", "Withholding Tax", (C.WITHHOLDING_TAX,)),
@@ -59,15 +71,20 @@ def build_summary(extraction: PayslipExtraction, *, checks: dict[str, FieldCheck
 
     fields = {name: _field(getattr(extraction, name), checks.get(name), threshold) for name in SCALAR_FIELDS}
     lines = _deduction_lines(extraction.deductions, checks, threshold)
-    grouped = {cat for _, _, cats in (*LOAN_ROWS, *CONTRIBUTION_ROWS) for cat in cats}
+    grouped = {cat for _, _, cats, *_ in (*LOAN_ROWS, *CONTRIBUTION_ROWS) for cat in cats}
 
     warnings: list[str] = []
+    period = checks.get("pay_frequency")
+    if period is not None and period.status == "mismatch" and extraction.pay_frequency.value is not None:
+        warnings.append(period.message)
     totals = _totals_check(extraction)
     if totals["status"] == "mismatch":
         warnings.append(totals["message"])
     line_total = sum((line["_amount"] for line in lines if line["_amount"] is not None), Decimal(0))
     printed_total = extraction.total_deductions.value
-    if lines and printed_total is not None and abs(line_total - printed_total) > TOLERANCE:
+    tax = _withholding_tax(extraction)
+    tax_outside = printed_total is not None and tax > 0 and abs(line_total - tax - printed_total) <= TOLERANCE
+    if lines and printed_total is not None and abs(line_total - printed_total) > TOLERANCE and not tax_outside:
         warnings.append(
             f"The deduction lines found add up to {_peso(line_total)}, but the payslip's total deductions is "
             f"{_peso(printed_total)}. A line may be missing, misread or counted twice."
@@ -80,7 +97,8 @@ def build_summary(extraction: PayslipExtraction, *, checks: dict[str, FieldCheck
         "detail": None,
         "threshold": threshold,
         "fields": fields,
-        "loans": [_loan_row(key, label, cats, lines, threshold) for key, label, cats in LOAN_ROWS],
+        "loans": [_loan_row(key, label, [line for line in lines if loan_row_for(line) == key], threshold)
+                  for key, label, _, _ in LOAN_ROWS],
         "contributions": [_contribution_row(key, label, cats, lines, threshold)
                           for key, label, cats in CONTRIBUTION_ROWS],
         "other_deductions": [_public(line) for line in lines if line["category"] not in grouped],
@@ -133,8 +151,18 @@ def _deduction_lines(deductions: list[DeductionLine], checks: dict[str, FieldChe
     return lines
 
 
-def _loan_row(key: str, label: str, categories: tuple, lines: list[dict], threshold: float) -> dict[str, Any]:
-    sources = [line for line in lines if line["category"] in {c.value for c in categories}]
+def loan_row_for(line: dict[str, Any]) -> str | None:
+    """The Existing loans row a deduction line belongs to, or None when it isn't a loan."""
+    label = line.get("raw_label") or ""
+    for key, _, categories, pattern in LOAN_ROWS:
+        if line["category"] not in {c.value for c in categories}:
+            continue
+        if pattern is None or (pattern.search(label) and not _GOVERNMENT.search(label)):
+            return key
+    return None
+
+
+def _loan_row(key: str, label: str, sources: list[dict], threshold: float) -> dict[str, Any]:
     row: dict[str, Any] = {"key": key, "label": label, "has_loan": None, "amount": None, "balance": None,
                            "balance_partial": False, "confidence": None, "low_confidence": False,
                            "review_reason": None, "sources": []}
@@ -180,6 +208,18 @@ def _totals_check(extraction: PayslipExtraction) -> dict[str, Any]:
         return {"status": "skipped", "difference": None,
                 "message": f"Totals not checked: {', '.join(missing)} not found."}
     difference = net - (gross - deductions)
+    tax = _withholding_tax(extraction)
+    if abs(difference) > TOLERANCE and tax > 0 and abs(difference + tax) <= TOLERANCE:
+        return {"status": "ok", "difference": _money(difference + tax), "tax_separate": True,
+                "message": (f"Gross pay minus total deductions and the withholding tax ({_peso(tax)}, shown "
+                            f"separately on this salary card) matches net pay ({_peso(net)}).")}
+    if abs(difference) > TOLERANCE and tax > 0 and _tax_outside_total(extraction):
+        return {
+            "status": "mismatch", "difference": _money(difference + tax),
+            "message": (f"Gross pay minus total deductions and the withholding tax shown separately is "
+                        f"{_peso(gross - deductions - tax)}, but net pay is {_peso(net)} (off by "
+                        f"{_peso(abs(difference + tax))}). The payslip may leave a deduction out of its columns."),
+        }
     if abs(difference) > TOLERANCE:
         return {
             "status": "mismatch", "difference": _money(difference),
@@ -189,6 +229,19 @@ def _totals_check(extraction: PayslipExtraction) -> dict[str, Any]:
         }
     return {"status": "ok", "difference": _money(difference),
             "message": f"Gross pay minus total deductions matches net pay ({_peso(net)})."}
+
+
+def _tax_outside_total(extraction: PayslipExtraction) -> bool:
+    """The deduction lines other than the tax add up to the printed total deductions."""
+    total = extraction.total_deductions.value
+    lines = sum((line.amount for line in extraction.deductions
+                 if line.amount is not None and line.category is not C.WITHHOLDING_TAX), Decimal(0))
+    return total is not None and abs(lines - total) <= TOLERANCE
+
+
+def _withholding_tax(extraction: PayslipExtraction) -> Decimal:
+    return sum((line.amount for line in extraction.deductions
+                if line.category is C.WITHHOLDING_TAX and line.amount is not None), Decimal(0))
 
 
 def _empty(status: str, message: str, detail: str, threshold: float, notes: list[str]) -> dict[str, Any]:

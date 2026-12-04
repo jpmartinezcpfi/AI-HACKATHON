@@ -9,7 +9,7 @@ import re
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from enum import Enum
-from typing import Annotated, Any, Callable
+from typing import Annotated, Any, Callable, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, WithJsonSchema
 
@@ -278,3 +278,129 @@ SCALAR_FIELDS = (
     "pay_period_start", "pay_period_end", "pay_frequency",
     "basic_salary", "basic_salary_basis", "gross_pay", "total_deductions", "net_pay",
 )
+
+
+# ---------------------------------------------------------------- loan assessment: what the page sends
+
+def _optional_confidence(value: Any) -> Any:
+    return None if value is None or value == "" else _coerce_confidence(value)
+
+
+def _optional_int(value: Any) -> Any:
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    return value
+
+
+OptionalConfidence = Annotated[float | None, BeforeValidator(_optional_confidence)]
+OptionalInt = Annotated[int | None, BeforeValidator(_optional_int)]
+
+
+class FormMoney(_Model):
+    """A money value as HR left it in the form, with the AI's confidence (None when HR typed it in)."""
+
+    value: Money = None
+    confidence: OptionalConfidence = None
+    confirmed: bool = False
+
+
+class FormLoan(FormMoney):
+    """A row of the Existing loans table: the amount deducted this pay period, and the balance if shown."""
+
+    balance: Money = None
+
+
+class FormFrequency(_Model):
+    value: Frequency = None
+    confidence: OptionalConfidence = None
+    confirmed: bool = False
+
+
+class FormBasis(_Model):
+    value: Basis = None
+    confidence: OptionalConfidence = None
+    confirmed: bool = False
+
+
+class FormDeduction(_Model):
+    label: Text = None
+    category: Category = DeductionCategory.OTHER_DEDUCTION
+    value: Money = None
+    confidence: OptionalConfidence = None
+    confirmed: bool = False
+
+
+LoanRowKey = Literal["sss", "pagibig", "salary_loan", "emergency_loan", "company", "other"]
+ContributionKey = Literal["withholding_tax", "sss", "philhealth", "pagibig"]
+MonthlyKey = Literal["pay_base", "existing_deductions", "other_deductions", "basic_salary"]
+
+
+class PayslipForm(_Model):
+    """The salary-card figures from the form, as HR edited them."""
+
+    pay_frequency: FormFrequency = Field(default_factory=FormFrequency)
+    gross_pay: FormMoney = Field(default_factory=FormMoney)
+    net_pay: FormMoney = Field(default_factory=FormMoney)
+    total_deductions: FormMoney = Field(default_factory=FormMoney)
+    basic_salary: FormMoney = Field(default_factory=FormMoney)
+    basic_salary_basis: FormBasis = Field(default_factory=FormBasis)
+    loans: dict[LoanRowKey, FormLoan] = Field(default_factory=dict)
+    contributions: dict[ContributionKey, FormMoney] = Field(default_factory=dict)
+    other_deductions: Annotated[list[FormDeduction], BeforeValidator(_none_to_list)] = Field(default_factory=list)
+
+
+class MonthlyOverride(_Model):
+    """A monthly figure HR typed over (value) or confirmed as shown (confirmed)."""
+
+    value: Money = None
+    confirmed: bool = False
+
+
+class EmployeeForm(_Model):
+    status: Text = None
+    date_hired: IsoDate = None
+    job_level: Text = None  # a key from the policy's job_levels (sets the loan maximums)
+
+
+class LoanRequestForm(_Model):
+    amount: Money = None
+    term_months: OptionalInt = None
+
+
+class AssessRequest(_Model):
+    payslip: PayslipForm = Field(default_factory=PayslipForm)
+    monthly: dict[MonthlyKey, MonthlyOverride] = Field(default_factory=dict)
+    employee: EmployeeForm = Field(default_factory=EmployeeForm)
+    request: LoanRequestForm = Field(default_factory=LoanRequestForm)
+    language: Literal["en", "tl"] | None = None  # None: EXPLANATION_LANGUAGE from the settings
+
+
+# ---------------------------------------------------------------- loan assessment: what the AI returns
+
+def _short_text(limit: int) -> Callable[[Any], Any]:
+    def clean(value: Any) -> Any:
+        text = clean_text(value)
+        if text is not None and len(text) > limit:
+            raise ValueError(f"must be at most {limit} characters")
+        return text
+
+    return clean
+
+
+class AIExplanation(_Model):
+    headline: Annotated[str | None, BeforeValidator(_short_text(80))] = Field(
+        None, description="Up to 8 words summing up the verdict, with no numbers.")
+    explanation: Annotated[str, BeforeValidator(_short_text(700))] = Field(
+        description="At most 3 short sentences explaining the verdict, using only the numbers in the facts.")
+    counter_offer_sentence: Annotated[str | None, BeforeValidator(_short_text(400))] = Field(
+        None, description="One sentence describing the counter-offers in the facts, or null when there are none.")
+    policy_reference: Annotated[str | None, BeforeValidator(_short_text(120))] = Field(
+        None, description="The heading of the policy section that applies, copied exactly from the policy text.")
+
+
+class AIPolicyAnswer(_Model):
+    covered: bool = Field(description="True only when the policy text clearly answers the question.")
+    answer: Annotated[str, BeforeValidator(_short_text(900))] = Field(
+        description="At most 3 short sentences, taken only from the policy text.")
+    section: Annotated[str | None, BeforeValidator(_short_text(120))] = Field(
+        None, description="The heading of the policy section used, copied exactly; null when not covered.")

@@ -8,12 +8,12 @@ import copy
 import json
 import logging
 import re
-from typing import Any
+from typing import Any, Callable
 
 import anthropic
 from pydantic import BaseModel, ValidationError
 
-from ..errors import AIConfigError, AIServiceError, ExtractionFailedError, FileReadError
+from ..errors import AIConfigError, AIServiceError, ExtractionFailedError, FileReadError, LoanEvaluatorError
 from ..schemas import PayslipExtraction
 from ..services.normalizer import NormalizedDocument
 from .base import AIExtractor, ExtractionResult
@@ -114,55 +114,70 @@ class ClaudeExtractor(AIExtractor):
         raise ExtractionFailedError(_FAILURE_MESSAGES[problem])
 
     def _create(self, messages: list[dict[str, Any]], max_tokens: int) -> Any:
-        try:
-            return self.client.messages.create(
-                model=self.model,
-                max_tokens=max_tokens,
-                system=[{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
-                tools=[self.tool],
-                tool_choice={"type": "tool", "name": TOOL_NAME},
-                messages=messages,
-            )
-        except anthropic.AuthenticationError as exc:
-            raise AIConfigError(
-                "The Anthropic API key was rejected. Check that ANTHROPIC_API_KEY in .env holds the whole key and "
-                "nothing else, then restart the app."
-            ) from exc
-        except anthropic.PermissionDeniedError as exc:
-            raise AIConfigError(
-                f"This API key isn't allowed to use {self.model}. Check AI_MODEL in .env and your Anthropic workspace."
-            ) from exc
-        except anthropic.NotFoundError as exc:
-            raise AIConfigError(f"Model '{self.model}' wasn't found. Check AI_MODEL in .env.") from exc
-        except anthropic.RateLimitError as exc:
-            raise AIServiceError("The AI service is limiting requests right now. Wait a minute, then try again.",
-                                 code="rate_limited") from exc
-        except anthropic.ContentTooLargeError as exc:
-            raise FileReadError("This file is too large for the AI service. Upload one employee's salary card.",
-                                code="too_large_for_ai") from exc
-        except anthropic.BadRequestError as exc:
-            log.warning("Anthropic rejected the request: %s", _describe(exc))
-            if _BILLING_PROBLEM.search(_api_message(exc)):  # spend limits and low credit come back as 400
-                raise _billing_error(exc) from exc
-            raise FileReadError(
+        return call_claude(
+            self.client,
+            model=self.model,
+            request={
+                "max_tokens": max_tokens,
+                "system": [{"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}],
+                "tools": [self.tool],
+                "tool_choice": {"type": "tool", "name": TOOL_NAME},
+                "messages": messages,
+            },
+            bad_request=lambda: FileReadError(
                 "The AI service couldn't read this file. If it's a PDF, open it and use Print > Save as PDF to "
                 "make a clean copy, then upload that.",
                 code="ai_rejected_file",
-            ) from exc
-        except anthropic.APITimeoutError as exc:
-            raise AIServiceError("The AI took too long to answer. Try again; scanned PDFs can take longer.",
-                                 code="ai_timeout") from exc
-        except anthropic.APIConnectionError as exc:
-            raise AIServiceError("Couldn't reach the AI service. Check the internet connection and try again.",
-                                 code="ai_unreachable") from exc
-        except anthropic.InternalServerError as exc:
-            raise AIServiceError("The AI service is busy or having trouble. Try again in a moment.",
-                                 code="ai_busy") from exc
-        except anthropic.APIStatusError as exc:
-            log.warning("Anthropic API error: %s", _describe(exc))
-            if exc.status_code == 402:  # billing_error; checked by status so any 2.x SDK version works
-                raise _billing_error(exc) from exc
-            raise AIServiceError(f"The AI service returned an error ({exc.status_code}). Try again.") from exc
+            ),
+            too_large=lambda: FileReadError(
+                "This file is too large for the AI service. Upload one employee's salary card.",
+                code="too_large_for_ai",
+            ),
+            timeout_message="The AI took too long to answer. Try again; scanned PDFs can take longer.",
+        )
+
+
+def call_claude(client: anthropic.Anthropic, *, model: str, request: dict[str, Any],
+                bad_request: Callable[[], LoanEvaluatorError], too_large: Callable[[], LoanEvaluatorError],
+                timeout_message: str = "The AI took too long to answer. Try again.") -> Any:
+    """One Messages API call, with every API error turned into a message HR can act on.
+    Shared by the salary-card reader and the loan explainer; each words its own bad-request message."""
+    try:
+        return client.messages.create(model=model, **request)
+    except anthropic.AuthenticationError as exc:
+        raise AIConfigError(
+            "The Anthropic API key was rejected. Check that ANTHROPIC_API_KEY in .env holds the whole key and "
+            "nothing else, then restart the app."
+        ) from exc
+    except anthropic.PermissionDeniedError as exc:
+        raise AIConfigError(
+            f"This API key isn't allowed to use {model}. Check AI_MODEL in .env and your Anthropic workspace."
+        ) from exc
+    except anthropic.NotFoundError as exc:
+        raise AIConfigError(f"Model '{model}' wasn't found. Check AI_MODEL in .env.") from exc
+    except anthropic.RateLimitError as exc:
+        raise AIServiceError("The AI service is limiting requests right now. Wait a minute, then try again.",
+                             code="rate_limited") from exc
+    except anthropic.ContentTooLargeError as exc:
+        raise too_large() from exc
+    except anthropic.BadRequestError as exc:
+        log.warning("Anthropic rejected the request: %s", _describe(exc))
+        if _BILLING_PROBLEM.search(_api_message(exc)):  # spend limits and low credit come back as 400
+            raise _billing_error(exc) from exc
+        raise bad_request() from exc
+    except anthropic.APITimeoutError as exc:
+        raise AIServiceError(timeout_message, code="ai_timeout") from exc
+    except anthropic.APIConnectionError as exc:
+        raise AIServiceError("Couldn't reach the AI service. Check the internet connection and try again.",
+                             code="ai_unreachable") from exc
+    except anthropic.InternalServerError as exc:
+        raise AIServiceError("The AI service is busy or having trouble. Try again in a moment.",
+                             code="ai_busy") from exc
+    except anthropic.APIStatusError as exc:
+        log.warning("Anthropic API error: %s", _describe(exc))
+        if exc.status_code == 402:  # billing_error; checked by status so any 2.x SDK version works
+            raise _billing_error(exc) from exc
+        raise AIServiceError(f"The AI service returned an error ({exc.status_code}). Try again.") from exc
 
 
 _FAILURE_MESSAGES = {

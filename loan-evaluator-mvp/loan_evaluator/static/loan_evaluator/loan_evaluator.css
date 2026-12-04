@@ -1,6 +1,7 @@
 /* Scoped to .le-app so it can live inside the host HR app without touching its styles.
    Motif: payroll paper. Ballpoint-ink text, greenbar ledger paper for the drop zone and tables,
-   and a yellow highlighter on anything HR should double-check. */
+   a yellow highlighter on anything HR should double-check, a confidence bar graph under the form,
+   and a rubber stamp for the verdict. */
 
 .le-app {
   --le-ink: #1f2a44;
@@ -105,6 +106,8 @@
   background: linear-gradient(100deg, rgba(var(--le-marker), 0) 1%, rgba(var(--le-marker), 0.9) 4%,
                                       rgba(var(--le-marker), 0.75) 96%, rgba(var(--le-marker), 0) 99%);
 }
+.le-app .le-stat.is-review.is-done strong { background: none; color: var(--le-green); }
+.le-app #le-jump-assess { grid-column: 1 / -1; margin-top: 0.25rem; }
 .le-app .le-meta { grid-column: 1 / -1; margin: 0.25rem 0 0; color: var(--le-muted); font-size: 0.8125rem; }
 
 .le-app .le-debug { margin-top: 1rem; font-size: 0.8125rem; }
@@ -146,16 +149,19 @@
 
 .le-app .le-hint { min-height: 1.15rem; margin-top: 0.2rem; font-size: 0.8125rem; color: var(--le-muted); }
 .le-app .le-hint.is-review { color: #7a5d00; }
+.le-app .le-hint.is-computed { color: var(--le-green); }
 
 /* fields to double-check: a highlighter stroke, not an error color */
-.le-app .le-input.le-low {
+.le-app .le-input.le-low,
+.le-app .le-month-input.le-low {
   border-color: var(--le-marker-edge);
   background-image: linear-gradient(100deg, rgba(var(--le-marker), 0) 0.5%, rgba(var(--le-marker), 0.85) 2%,
                                              rgba(var(--le-marker), 0.6) 97%, rgba(var(--le-marker), 0) 99.5%);
   background-repeat: no-repeat;
   background-size: 100% 100%;
 }
-.le-app select.le-input.le-low {
+.le-app select.le-input.le-low,
+.le-app select.le-job-level.le-low {
   background-image: var(--bs-form-select-bg-img),
                     linear-gradient(100deg, rgba(var(--le-marker), 0) 0.5%, rgba(var(--le-marker), 0.85) 2%,
                                             rgba(var(--le-marker), 0.6) 97%, rgba(var(--le-marker), 0) 99.5%);
@@ -170,7 +176,21 @@
 .le-app .le-input.le-missing { border-style: dashed; background-color: #fbfbfa; }
 .le-app .le-input.le-missing::placeholder { font-style: italic; color: var(--le-muted); }
 .le-app .le-input.le-missing ~ .le-hint { font-style: italic; }
-.le-app .le-input.le-edited { box-shadow: inset 3px 0 0 var(--le-ink); }
+.le-app .le-input.le-edited,
+.le-app .le-month-input.le-edited { box-shadow: inset 3px 0 0 var(--le-ink); }
+/* filled in from the government tables, not read from the card */
+.le-app .le-input.le-computed { border-style: dashed; border-color: #8fb9a1; background-color: #f4f9f6; }
+.le-app .le-gov-note { margin: -0.6rem 0 0.75rem; max-width: 70ch; }
+/* how the monthly figures match the payslip's own net pay */
+.le-app .le-recon { margin: 0.75rem 0 0.25rem; font-size: 0.875rem; }
+.le-app .le-recon summary { color: var(--le-ink-soft); font-weight: 700; cursor: pointer; }
+.le-app .le-recon-intro, .le-app .le-recon-note, .le-app .le-recon-printed { margin: 0.5rem 0; color: var(--le-ink-soft); max-width: 72ch; }
+.le-app .le-recon-table { width: 100%; max-width: 32rem; margin: 0.25rem 0; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.le-app .le-recon-table th { padding: 0.2rem 0.75rem 0.2rem 0; font-weight: 400; text-align: left; }
+.le-app .le-recon-table td { padding: 0.2rem 0; text-align: right; white-space: nowrap; }
+.le-app .le-recon-table tr.is-total th, .le-app .le-recon-table tr.is-total td { border-top: 1px solid var(--le-ledger-line); font-weight: 700; }
+.le-app .le-recon-sub { color: var(--le-muted); font-size: 0.8125rem; }
+.le-app .le-level-note { align-self: center; margin: 0; }
 .le-app .le-input.le-edited:focus { box-shadow: inset 3px 0 0 var(--le-ink), 0 0 0 0.2rem rgba(31, 42, 68, 0.2); }
 
 /* totals line under the salary fields */
@@ -181,6 +201,8 @@
 
 /* tables on ledger paper */
 .le-app .le-table { --bs-table-bg: transparent; font-size: 0.9375rem; }
+/* keeps the screen-reader labels of the row buttons inside the scrolling box (no sideways scroll on phones) */
+.le-app .table-responsive { position: relative; }
 .le-app .le-table thead th {
   font-size: 0.8125rem;
   font-weight: 400;
@@ -217,7 +239,277 @@
   background: #1f2a44;
 }
 
+/* ---- confidence bar graph (net pay, existing deductions, other deductions) ---- */
+.le-app .le-conf {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.25rem 1.1rem;
+  border: 1px solid var(--le-ledger-line);
+  border-radius: 12px;
+  background: #fff;
+}
+.le-app .le-conf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--le-ledger-line);
+}
+.le-app .le-conf-title { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.le-app .le-conf-col { color: var(--le-muted); font-size: 0.8125rem; font-weight: 700; }
+.le-app .le-conf-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 1.15fr);
+  align-items: center;
+  gap: 0.35rem 1.25rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--le-ledger-line);
+}
+.le-app .le-conf-row:last-of-type { border-bottom: 0; }
+.le-app .le-conf-figure { display: flex; flex-direction: column; min-width: 0; }
+.le-app .le-conf-label { color: var(--le-ink-soft); font-size: 0.875rem; }
+.le-app .le-conf-amount { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-app .le-conf-unclear {
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  border-radius: 4px;
+  background: #fdebd3;
+  color: #8a4b00;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  vertical-align: 3px;
+}
+.le-app .le-conf-sub { color: var(--le-muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.le-app .le-conf-meter { display: flex; align-items: center; gap: 0.6rem; }
+.le-app .le-conf-track { flex: 1; height: 12px; border-radius: 999px; background: #e8eef0; overflow: hidden; }
+.le-app .le-conf-fill { display: block; width: 0; height: 100%; border-radius: 999px; background: #3aa893; transition: width 0.5s ease; }
+.le-app .le-conf-row[data-kind="low"] .le-conf-fill { background: #f0a23b; }
+.le-app .le-conf-row[data-kind="checked"] .le-conf-fill { background: var(--le-green); }
+.le-app .le-conf-row[data-kind="entered"] .le-conf-fill { background: var(--le-ink-soft); }
+.le-app .le-conf-tag {
+  flex: none;
+  min-width: 6.75rem;
+  padding: 0.2rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.le-app button.le-conf-tag { cursor: pointer; }
+.le-app button.le-conf-tag:focus-visible { outline: 3px solid var(--le-ink); outline-offset: 2px; }
+.le-app .le-conf-tag.is-ok { background: #def3ee; color: #0d5a4e; }
+.le-app .le-conf-tag.is-low { background: #f0a23b; color: #3d2600; }
+.le-app .le-conf-tag.is-low:hover { background: #e6941f; }
+.le-app .le-conf-tag.is-checked { background: #fff; color: var(--le-green-dark); border-color: var(--le-green); }
+.le-app .le-conf-tag.is-checked:hover { background: var(--le-ledger); }
+.le-app .le-conf-tag.is-entered,
+.le-app .le-conf-tag.is-none { background: #fff; color: var(--le-ink-soft); border-color: var(--le-ledger-line); }
+.le-app .le-conf-tag.is-missing { background: #f2f4f7; color: #5b6474; border: 1px dashed #c5ccd6; }
+.le-app .le-conf-reasons { grid-column: 1 / -1; margin: 0.1rem 0 0; padding: 0; list-style: none; color: #6b4a00; font-size: 0.8125rem; }
+.le-app .le-conf-reasons:empty { display: none; }
+.le-app .le-conf-reasons li::before { content: "● "; color: #f0a23b; }
+.le-app .le-conf-reasons li.is-same { color: var(--le-muted); }
+.le-app .le-conf-reasons li.is-same::before { color: var(--le-ledger-line); }
+.le-app .le-conf-note { margin: 0.5rem 0 0; color: var(--le-muted); font-size: 0.8125rem; }
+.le-app .le-adjust { margin-top: 0.75rem; font-size: 0.875rem; }
+.le-app .le-adjust summary { color: var(--le-ink-soft); font-weight: 700; cursor: pointer; }
+.le-app .le-adjust-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.75rem 1rem; margin-top: 0.75rem; }
+.le-app .le-adjust .form-label { margin-bottom: 0.2rem; font-size: 0.8125rem; }
+
+/* ---- loan assessment ---- */
+.le-app .le-assess {
+  margin-top: 2.5rem;
+  padding: 1.5rem;
+  background: var(--le-paper);
+  border: 1px solid var(--le-ledger-line);
+  border-radius: 14px;
+}
+.le-app .le-assess-title { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 0.35rem; }
+.le-app .le-policy-line { color: var(--le-ink-soft); margin: 0 0 1rem; }
+.le-app .le-sample {
+  display: inline-block;
+  margin-right: 0.4rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--le-marker-edge);
+  border-radius: 4px;
+  background: rgba(var(--le-marker), 0.45);
+  color: #5c4600;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+.le-app .le-assess-empty {
+  margin: 0 0 1.25rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  background: #f5f6f7;
+  color: var(--le-muted);
+  font-size: 0.9375rem;
+}
+.le-app .le-subhint { color: var(--le-muted); font-size: 0.875rem; margin: 0.5rem 0 0; }
+.le-app .le-month-hint { min-height: 1.15rem; margin-top: 0.2rem; font-size: 0.8125rem; color: var(--le-muted); }
+.le-app .le-assess-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem 1.5rem; }
+.le-app .le-assess-status { min-height: 1.25rem; margin: 0 0 0.5rem; }
+.le-app .le-policy-product { white-space: normal; }
+.le-app .le-policy-source { margin: -0.6rem 0 1rem; color: var(--le-muted); font-size: 0.8125rem; }
+
+/* the verdict, stamped like a payroll form */
+.le-app .le-verdict {
+  margin-top: 0.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--le-ledger-line);
+  border-radius: 12px;
+  background: #fbfdfc;
+}
+.le-app .le-verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.1rem; margin-bottom: 0.75rem; }
+.le-app .le-stamp {
+  display: inline-block;
+  padding: 0.2rem 0.7rem;
+  border: 3px solid currentColor;
+  border-radius: 6px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+}
+.le-app .le-stamp.is-ok { color: var(--le-green); }
+.le-app .le-stamp.is-declined { color: var(--le-stamp); }
+.le-app .le-stamp.is-check { color: #8a6a00; }
+.le-app .le-verdict-title { margin: 0 0 0.25rem; font-size: 1.375rem; font-weight: 700; line-height: 1.3; }
+.le-app .le-provisional {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: #fdebd3;
+  color: #7a4300;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.le-app .le-bar-block { margin: 1rem 0 1.25rem; }
+.le-app .le-bar-title { margin: 0 0 1.5rem; font-size: 0.875rem; color: var(--le-ink-soft); }
+.le-app .le-bar {
+  position: relative;
+  display: flex;
+  height: 30px;
+  border: 1px solid var(--le-ledger-line);
+  border-radius: 6px;
+  background: var(--le-ledger);
+}
+.le-app .le-bar-seg { height: 100%; transition: width 0.45s ease; }
+.le-app .le-bar-seg:first-child { border-radius: 5px 0 0 5px; }
+.le-app .le-bar-seg.is-existing { background: var(--le-ink-soft); }
+.le-app .le-bar-seg.is-new { background: var(--le-green); }
+.le-app .le-bar-seg.is-new.is-over { background: var(--le-stamp); }
+.le-app .le-bar-seg.is-room,
+.le-app .le-bar-legend .is-room .le-swatch {
+  background: repeating-linear-gradient(135deg, rgba(47, 107, 79, 0.45) 0 5px, rgba(47, 107, 79, 0.12) 5px 10px);
+}
+.le-app .le-bar-limit { position: absolute; top: -7px; bottom: -7px; width: 0; border-left: 2px dashed var(--le-ink); }
+.le-app .le-bar-limit span {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding-bottom: 1px;
+  transform: translateX(-50%);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.le-app .le-bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--le-ink-soft);
+  font-size: 0.8125rem;
+}
+.le-app .le-swatch { display: inline-block; width: 0.8rem; height: 0.8rem; margin-right: 0.35rem; border-radius: 3px; vertical-align: -1px; }
+.le-app .le-bar-legend .is-existing .le-swatch { background: var(--le-ink-soft); }
+.le-app .le-bar-legend .is-new .le-swatch { background: var(--le-green); }
+.le-app .le-bar-legend .is-new.is-over .le-swatch { background: var(--le-stamp); }
+.le-app .le-bar-legend .is-rest .le-swatch { background: var(--le-ledger); border: 1px solid var(--le-ledger-line); }
+
+.le-app .le-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.le-app .le-numbers[hidden] { display: none; }
+.le-app .le-number { padding: 0.6rem 0.75rem; border: 1px solid var(--le-ledger-line); border-radius: 8px; background: var(--le-paper); }
+.le-app .le-number dt { font-size: 0.8125rem; font-weight: 400; color: var(--le-muted); }
+.le-app .le-number dd { margin: 0; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-app .le-number-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--le-muted); }
+
+.le-app .le-explain { margin: 1rem 0; padding: 0.15rem 0 0.15rem 1rem; border-left: 3px solid var(--le-green); }
+.le-app .le-explain-tag {
+  margin: 0 0 0.35rem;
+  color: var(--le-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.le-app .le-explain-tag.is-ai { color: #0f5f55; }
+.le-app .le-explain-text { max-width: 70ch; margin: 0 0 0.5rem; }
+.le-app .le-explain-source { margin: 0; color: var(--le-muted); font-size: 0.8125rem; }
+.le-app .le-explain-note { margin: 0.35rem 0 0; color: #6b5100; font-size: 0.8125rem; }
+
+.le-app .le-h4 { margin: 1.25rem 0 0.5rem; font-size: 1rem; font-weight: 700; }
+
+/* loan types (CPFI 3.17): one card each */
+.le-app .le-level-line { margin: 0.35rem 0 0; color: #7a5d00; font-size: 0.875rem; }
+.le-app .le-products { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; margin: 1rem 0 0.25rem; }
+.le-app .le-products[hidden] { display: none; }
+.le-app .le-product { display: flex; flex-direction: column; padding: 0.85rem 1rem; border: 1px solid var(--le-ledger-line); border-radius: 10px; background: #fff; }
+.le-app .le-product.is-available { border-color: #9cc5ae; box-shadow: inset 4px 0 0 var(--le-green); }
+.le-app .le-product.is-unavailable { background: #f7f8f9; }
+.le-app .le-product-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.le-app .le-product-name { margin: 0; font-size: 1rem; font-weight: 700; }
+.le-app .le-product-tag { color: var(--le-green); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.le-app .le-product.is-unavailable .le-product-tag { color: var(--le-stamp); }
+.le-app .le-product-amount { margin: 0.35rem 0 0.15rem; font-size: 1.375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.le-app .le-product-amount.is-none { font-size: 1.125rem; color: var(--le-ink-soft); }
+.le-app .le-product-sub { margin: 0; color: var(--le-ink-soft); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.le-app .le-product-limit { margin: 0.4rem 0 0; font-size: 0.8125rem; font-weight: 700; color: var(--le-ink); }
+.le-app .le-product-conditions { margin: 0.6rem 0 0.35rem; font-size: 0.8125rem; }
+.le-app .le-product-conditions summary { color: var(--le-ink-soft); font-weight: 700; cursor: pointer; }
+.le-app .le-product-conditions ul { margin: 0.35rem 0 0; padding-left: 1.1rem; color: var(--le-ink-soft); }
+.le-app .le-product-conditions li { margin-bottom: 0.2rem; }
+.le-app .le-product .le-explain-source { margin-top: auto; padding-top: 0.25rem; }
+.le-app .le-products-note { grid-column: 1 / -1; margin: 0; color: #7a4300; font-size: 0.875rem; }
+.le-app .le-checks ul { margin: 0; padding-left: 1.1rem; }
+.le-app .le-checks li { margin-bottom: 0.35rem; }
+.le-app .le-go { margin-left: 0.25rem; padding: 0 0.25rem; vertical-align: baseline; color: var(--le-ink); }
+.le-app .le-largest summary { margin: 1.25rem 0 0.5rem; font-weight: 700; cursor: pointer; }
+.le-app .le-final {
+  margin: 1.25rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--le-ledger-line);
+  color: var(--le-muted);
+  font-size: 0.8125rem;
+}
+
+.le-app .le-ask { margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--le-ledger-line); }
+.le-app .le-ask-title { margin: 0 0 0.6rem; font-size: 1.0625rem; font-weight: 700; }
+.le-app .le-answer { margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: 8px; background: var(--le-ledger); }
+.le-app .le-answer-text { margin: 0 0 0.35rem; white-space: pre-line; }
+
+@media (max-width: 575.98px) {
+  .le-app .le-assess { padding: 1rem; }
+  .le-app .le-conf { padding: 0.85rem; }
+  .le-app .le-conf-row { grid-template-columns: 1fr; }
+  .le-app .le-verdict { padding: 1rem; }
+  .le-app .le-numbers { grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+  .le-app .le-number dd { font-size: 1.0625rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .le-app .le-input.le-low.le-swipe { animation: none; }
   .le-app .le-drop { transition: none; }
+  .le-app .le-bar-seg { transition: none; }
+  .le-app .le-conf-fill { transition: none; }
 }

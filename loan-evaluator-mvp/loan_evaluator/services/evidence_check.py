@@ -4,6 +4,11 @@ The AI's confidence is self-reported, not calibrated. When the cited cell disagr
 the field's confidence is capped below the review threshold so the form highlights it. Matches found
 elsewhere in the same row or column count as verified (the AI sometimes cites the label's cell).
 PDFs have no cells to check, so their fields keep the confidence the AI reported.
+
+For any file, the pay period can't be longer than the pay frequency allows (a month for monthly, about 15
+days for semi-monthly, a week for weekly): amounts for a longer stretch, read as one pay period, would
+overstate the monthly pay. When it is, the pay frequency is capped the same way. A shorter period is left
+alone: salary cards often print the cutoffs' pay dates ("From 15 Oct to 31 Oct") over a whole month.
 """
 import re
 from dataclasses import dataclass
@@ -13,12 +18,15 @@ from typing import Any
 
 from openpyxl.utils import column_index_from_string, get_column_letter
 
-from ..schemas import DATE_FIELDS, MONEY_FIELDS, TEXT_FIELDS, Evidence, PayslipExtraction, parse_money
+from ..schemas import DATE_FIELDS, MONEY_FIELDS, TEXT_FIELDS, Evidence, PayFrequency, PayslipExtraction, parse_money
 from .normalizer import NormalizedDocument, UncomputedFormula
 
 MISMATCH_CAP = 0.6
 NO_LOCATION_CAP = 0.8
 _CELL = re.compile(r"\$?([A-Za-z]{1,3})\$?(\d{1,7})")
+PERIOD_DAYS = {PayFrequency.MONTHLY: 31, PayFrequency.SEMI_MONTHLY: 17, PayFrequency.WEEKLY: 8}  # the most days
+FREQUENCY_WORDS = {PayFrequency.MONTHLY: "monthly", PayFrequency.SEMI_MONTHLY: "semi-monthly",
+                   PayFrequency.WEEKLY: "weekly"}
 _TOKEN = re.compile(r"[0-9a-zñ]+")
 
 
@@ -48,6 +56,22 @@ def verify_evidence(extraction: PayslipExtraction, doc: NormalizedDocument) -> d
         if check:
             checks[f"deductions.{index}"] = check
     return checks
+
+
+def check_pay_period(extraction: PayslipExtraction) -> dict[str, FieldCheck]:
+    """A pay period longer than the pay frequency allows (for example a year-to-date total read as one month)."""
+    frequency = extraction.pay_frequency.value
+    start, end = extraction.pay_period_start.value, extraction.pay_period_end.value
+    if not extraction.is_payslip or frequency not in PERIOD_DAYS or start is None or end is None:
+        return {}
+    days = (end - start).days + 1
+    if days <= PERIOD_DAYS[frequency]:
+        return {}
+    span = f"{start.strftime('%b')} {start.day}, {start.year} to {end.strftime('%b')} {end.day}, {end.year}"
+    return {"pay_frequency": FieldCheck(
+        "mismatch", f"The pay period runs {days} days ({span}), longer than {FREQUENCY_WORDS[frequency]} pay, so the "
+                    "amounts may cover more than one pay period. Check the pay frequency and the amounts.",
+        MISMATCH_CAP)}
 
 
 def _check(doc: NormalizedDocument, kind: str, value: Any, evidence: Evidence | None) -> FieldCheck | None:

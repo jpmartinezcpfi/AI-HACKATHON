@@ -1,0 +1,56 @@
+{
+  "name": "Philippine payroll deductions (employee share)",
+  "as_of": "2026-12-02",
+  "note": "Used to fill in withholding tax and SSS, PhilHealth and Pag-IBIG contributions that the salary card doesn't show. Update this file when the BIR, SSS, PhilHealth or Pag-IBIG change their rates.",
+  "withholding_tax": {
+    "source": "BIR withholding tax table on compensation, Revenue Regulations No. 11-2018 Annex E as amended (TRAIN law, RA 10963), in effect from January 1, 2023",
+    "assumption": "All gross pay on the salary card is treated as taxable; the tool can't see non-taxable allowances or a minimum wage earner's exemption.",
+    "tables": {
+      "monthly": [
+        {"over": "0", "base": "0", "rate": "0"},
+        {"over": "20833", "base": "0", "rate": "0.15"},
+        {"over": "33333", "base": "1875.00", "rate": "0.20"},
+        {"over": "66667", "base": "8541.80", "rate": "0.25"},
+        {"over": "166667", "base": "33541.80", "rate": "0.30"},
+        {"over": "666667", "base": "183541.80", "rate": "0.35"}
+      ],
+      "semi_monthly": [
+        {"over": "0", "base": "0", "rate": "0"},
+        {"over": "10417", "base": "0", "rate": "0.15"},
+        {"over": "16667", "base": "937.50", "rate": "0.20"},
+        {"over": "33333", "base": "4270.70", "rate": "0.25"},
+        {"over": "83333", "base": "16770.70", "rate": "0.30"},
+        {"over": "333333", "base": "91770.70", "rate": "0.35"}
+      ],
+      "weekly": [
+        {"over": "0", "base": "0", "rate": "0"},
+        {"over": "4808", "base": "0", "rate": "0.15"},
+        {"over": "7692", "base": "432.60", "rate": "0.20"},
+        {"over": "15385", "base": "1971.20", "rate": "0.25"},
+        {"over": "38462", "base": "7740.45", "rate": "0.30"},
+        {"over": "153846", "base": "42355.65", "rate": "0.35"}
+      ]
+    }
+  },
+  "sss": {
+    "source": "SSS Circular No. 2024-006: 15% of the monthly salary credit (employee share 5%), from January 2025",
+    "employee_rate": "0.05",
+    "min_salary_credit": "5000",
+    "max_salary_credit": "35000",
+    "salary_credit_step": "500"
+  },
+  "philhealth": {
+    "source": "PhilHealth Advisory No. 2025-0002 (Universal Health Care Act, RA 11223): 5% of monthly basic salary, from a floor of ₱10,000 to a ceiling of ₱100,000, shared equally",
+    "premium_rate": "0.05",
+    "employee_share": "0.5",
+    "floor": "10000",
+    "ceiling": "100000"
+  },
+  "pagibig": {
+    "source": "HDMF Circular No. 460: employee share 2% (1% for ₱1,500 a month or less) of monthly compensation up to ₱10,000, from February 2024",
+    "employee_rate": "0.02",
+    "low_rate": "0.01",
+    "low_rate_up_to": "1500",
+    "max_compensation": "10000"
+  }
+}

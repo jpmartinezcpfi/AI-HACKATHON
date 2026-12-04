@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Mapping
 
 from ..ai.base import AIExtractor
-from .evidence_check import verify_evidence
+from .evidence_check import check_pay_period, verify_evidence
 from .normalizer import NormalizeLimits, normalize_upload
 from .payslip_summary import build_summary
 
@@ -28,7 +28,7 @@ def run_extraction(data: bytes, filename: str, *, settings: ExtractionSettings,
     started = time.perf_counter()
     document = normalize_upload(data, filename, settings.limits)
     result = extractor.extract(document)
-    checks = verify_evidence(result.extraction, document)
+    checks = {**verify_evidence(result.extraction, document), **check_pay_period(result.extraction)}
     summary = build_summary(result.extraction, checks=checks, threshold=settings.low_confidence_threshold,
                             extra_notes=document.notes)
     elapsed_ms = int((time.perf_counter() - started) * 1000)
