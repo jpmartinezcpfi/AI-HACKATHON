@@ -47,6 +47,9 @@ class Config:
     LOAN_POLICY_TEXT = os.getenv("LOAN_POLICY_TEXT", "").strip()  # the text the AI quotes (.md)
     EXPLANATION_LANGUAGE = os.getenv("EXPLANATION_LANGUAGE", "en").strip() or "en"  # en, or tl for Taglish
 
+    # Tuni (policy chat on the Employee Portal). Uses the AI_PROVIDER and key settings above.
+    CHAT_TIMEOUT_SECONDS = _env_float("CHAT_TIMEOUT_SECONDS", 30.0)
+
     # Flask rejects request bodies above this. The extra 256 KB covers multipart overhead,
     # so a file of exactly MAX_UPLOAD_MB still gets through; the route checks the file itself.
     MAX_CONTENT_LENGTH = MAX_UPLOAD_MB * 1024 * 1024 + 256 * 1024

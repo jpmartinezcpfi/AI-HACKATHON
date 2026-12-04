@@ -346,7 +346,13 @@ loan_evaluator/                  the blueprint: copy this folder into the real a
   ai/prompts.py                  every prompt, and the PH payslip label glossary
   ai/factory.py                  picks the provider from AI_PROVIDER (gemini or claude)
   templates/, static/            the page, its CSS, loan_evaluator.js (form, pills), assessment.js
-scripts/                         sample generator, reading check, loan scenarios
+policy_chat/                     Tuni, the loan policy chatbot on the Employee Portal (see below)
+  policy/loans_3_17.md           the policy text: Tuni's only source
+  prompt.py                      Tuni's rules + the policy text
+  chat_ai.py                     Gemini and Claude chat clients, picked from AI_PROVIDER
+  routes.py                      POST /policy-chat/ask
+  templates/, static/            the chat widget, its CSS and JS, and the tuna avatar
+scripts/                         sample generator, reading check, loan scenarios, Tuni answer check
 tests/                           pytest suite (no network)
 ```
 
@@ -411,6 +417,66 @@ the limit to the centavo, rounding, counter-offers, the optional rules and inter
 monthly figures from every pay frequency; the policy files; the guardrails in English and Taglish;
 every route; and the salary-card reader's recovery rules and error messages.
 
+## Tuni, the loan policy chatbot
+
+The **Employee Portal** (<http://127.0.0.1:5000/employee-portal/>, also linked from the HR Portal
+header) has a tuna button in the bottom-right corner. It opens **Tuni**, a chat assistant that
+answers employees' questions about the company's **Salary Loan** and **Emergency Loan**: who can
+apply, the limits per job level, interest and terms, which reasons qualify for an Emergency Loan,
+which documents to submit, and who approves. It replies in English, Filipino or Taglish and tags
+the clause it used, for example `3.17.2.3`.
+
+Tuni answers **only** from section 3.17 of the Benefits Administration Policy (CPFI-HRM-OT-05),
+stored in `policy_chat/policy/loans_3_17.md`. It keeps the two loans' limit tables apart (3.17.2.3
+for the Salary Loan, 3.17.3.5 for the Emergency Loan). It never says whether someone qualifies and
+never computes amounts. Where the policy is silent or unclear, it says so and points to HR. It uses
+the same AI provider and key as the card reader (`AI_PROVIDER`). When Gemini's main model is
+overloaded ("high demand", HTTP 503), Tuni asks the backup model (`GEMINI_FALLBACK_MODEL`, default
+`gemini-3.5-flash-lite`) instead, as the card reader does. To check answers on the backup model, run
+`$env:GEMINI_MODEL="gemini-3.5-flash-lite"; .venv\Scripts\python scripts\verify_chat.py --delay 8` in
+PowerShell (then close that terminal, or run `Remove-Item Env:GEMINI_MODEL`).
+
+**Updating the policy:** edit `policy_chat/policy/loans_3_17.md` and, if a rule about an unclear
+point changes, `policy_chat/prompt.py`. Then run the answer check below.
+
+**Checking the answers** (one AI call per question, 17 questions, a few seconds apart on Gemini's
+free tier). It prints each reply with PASS or FAIL and exits with code 1 if anything fails:
+
+```powershell
+.venv\Scripts\python scripts\verify_chat.py
+.venv\Scripts\python scripts\verify_chat.py --only "team leader"
+```
+
+**Unit tests** (no AI calls):
+
+```powershell
+.venv\Scripts\python -m pytest
+```
+
+Tuni is for employees, so it appears only on the Employee Portal (`hr_app/templates/employee_base.html`),
+not on HR pages.
+
+**Plugging Tuni into another Flask app:** copy `policy_chat/`, then register the blueprint and add
+the widget to the employee portal's base template:
+
+```python
+from policy_chat import policy_chat_bp
+app.register_blueprint(policy_chat_bp)  # serves POST /policy-chat/ask
+```
+
+```html
+<!-- in <head> -->
+<link rel="stylesheet" href="{{ url_for('policy_chat.static', filename='policy_chat/policy_chat.css') }}">
+<!-- before </body> -->
+{% include "policy_chat/widget.html" %}
+<script src="{{ url_for('policy_chat.static', filename='policy_chat/policy_chat.js') }}" defer></script>
+```
+
+**Privacy:** each question and the last few messages go to the AI provider, and nothing is stored
+or logged (logs hold only timing and token counts). On Gemini's free tier Google may use what's
+sent, so the widget asks employees not to type personal details. Agree on the provider with your
+DPO before real employees use it.
+
 ## Plugging into the existing HR app
 
 1. Copy the `loan_evaluator/` folder into the app, then install its dependencies with the app's
@@ -462,6 +528,7 @@ every route; and the salary-card reader's recovery rules and error messages.
 | `LOAN_POLICY_RULES` | (sample) | Path to the policy rules (.json); empty uses `loan_evaluator/policy/loan_policy.json` |
 | `LOAN_POLICY_TEXT` | (sample) | Path to the policy text (.md); empty uses `loan_evaluator/policy/loan_policy.md` |
 | `EXPLANATION_LANGUAGE` | `en` | Language the explanation starts in: `en` or `tl` (Taglish) |
+| `CHAT_TIMEOUT_SECONDS` | `30` | How long Tuni waits for one answer |
 | `LOAN_EVALUATOR_DEBUG_PREVIEW` | off | Shows "What the AI sees"; on automatically with `--debug` |
 
 ## API
