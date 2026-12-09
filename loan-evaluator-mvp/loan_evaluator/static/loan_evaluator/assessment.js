@@ -6,8 +6,8 @@
    and for how long. Then it asks for the AI's words (POST /assess/explanation), which the server checks
    against the numbers; the standard words stay if they fail. The server works out every number again;
    this file only shows them. Server text is written with textContent, never innerHTML.
-   With loan types (CPFI 3.17), the verdict shows a card for each type: the largest Salary Loan and Emergency
-   Loan that fit, or why one can't be offered, with what HR confirms before approving.
+   With loan types (CPFI 3.17), the verdict shows a card for each type the policy lists (the Salary Loan): the
+   largest loan that fits, or why it can't be offered, with what HR confirms before approving.
    Needs loan_evaluator.js (window.LoanEvaluator) loaded first. */
 (() => {
   "use strict";
@@ -19,7 +19,6 @@
   const cfg = {
     assessUrl: section.dataset.assessUrl,
     explainUrl: section.dataset.explainUrl,
-    questionUrl: section.dataset.questionUrl,
     limitPercent: section.dataset.limitPercent || "40%",
     payLabel: section.dataset.payLabel || "net pay",
   };
@@ -46,9 +45,6 @@
     checks: $("le-checks"), checksTitle: $("le-checks-title"), checkList: $("le-check-list"),
     largest: $("le-largest"), largestBody: $("le-largest-body"),
     recon: $("le-recon"), reconBody: $("le-recon-body"), reconNote: $("le-recon-note"), reconPrinted: $("le-recon-printed"),
-    askForm: $("le-ask-form"), question: $("le-question"), askButton: $("le-ask-btn"),
-    answer: $("le-answer"), answerText: $("le-answer-text"), answerSource: $("le-answer-source"),
-    answerNote: $("le-answer-note"),
   };
   // key -> { figure, computed, override, confirmedValue }: what HR typed or checked for each monthly figure
   const monthly = {};
@@ -662,36 +658,6 @@
     els.status.textContent = "";
   }
 
-  // ------------------------------------------------------------------ policy questions
-
-  async function ask(event) {
-    event.preventDefault();
-    const question = els.question.value.trim();
-    if (question.length < 3) {
-      els.question.focus();
-      return;
-    }
-    els.askButton.disabled = true;
-    els.askButton.textContent = "Asking…";
-    const result = await postJson(cfg.questionUrl, { question });
-    els.askButton.disabled = false;
-    els.askButton.textContent = "Ask";
-    els.answer.hidden = false;
-    if (!result.ok) {
-      els.answerText.textContent = result.data.error || "The question couldn't be answered.";
-      els.answerSource.textContent = "";
-      els.answerNote.hidden = true;
-      return;
-    }
-    const data = result.data;
-    els.answerText.textContent = data.answer;
-    const origin = data.source === "ai" ? "AI answer from the policy text" : "Policy text";
-    const sample = data.policy_is_sample ? " (sample)" : "";
-    els.answerSource.textContent = data.section ? `${origin} · ${data.section} · ${data.policy_name}${sample}` : "";
-    els.answerNote.textContent = data.note || "";
-    els.answerNote.hidden = !data.note;
-  }
-
   // ------------------------------------------------------------------ wiring
 
   KEYS.forEach((key) => {
@@ -709,7 +675,6 @@
       if (field.value.trim() === "" && monthly[key].computed != null) field.value = monthly[key].computed;
     });
   });
-  els.askForm.addEventListener("submit", ask);
 
   LE.root.addEventListener("le:extracted", (event) => {
     resetVerdict();

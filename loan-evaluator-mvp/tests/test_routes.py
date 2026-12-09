@@ -77,12 +77,14 @@ def writer(app):
 
 # ---------------------------------------------------------------- the page
 
-def test_page_shows_the_policy_and_the_assessment(client):
+def test_page_shows_the_confidence_graph_and_the_verdict_area(client):
     page = client.get("/loan-evaluator/").get_data(as_text=True)
-    assert "Loan assessment" in page and "Sample policy" in page
+    assert "Confidence and loan verdict" in page and "Sample policy" in page
     assert "<strong>40%</strong>" in page and "3, 6, 12, 18 or 24 months" in page
-    assert "assessment.js" in page and 'data-pill="field:gross_pay"' in page and 'data-pill="loan:sss"' in page
-    assert 'data-pill="contribution:withholding_tax"' in page
+    assert "assessment.js" in page
+    for key in ("pay_base", "existing_deductions", "other_deductions"):  # the three bars
+        assert f'data-conf-row="{key}"' in page
+    assert "Ask about the loan policy" not in page and "le-ask" not in page  # the policy question box is gone
     assert "AI reads the salary card and explains. The loan rules decide. HR makes the final decision." in page
 
 
@@ -95,6 +97,7 @@ def test_extract_returns_the_monthly_figures(app, client, samples):
     prefill = data["monthly_prefill"]
     assert prefill["pay_base"]["value"] == "37991.67"  # 44,000 - 1,750 - 1,050 - 200 - 3,008.33
     assert prefill["existing_deductions"]["value"] == "1580.00"
+    assert prefill["other_deductions"]["value"] == "0.00"
     assert prefill["basic_salary"]["value"] == "42000.00"
     assert prefill["pay_base"]["needs_check"] is False
 
@@ -135,15 +138,27 @@ def test_no_request_shows_the_largest_loan(client):
     assert data["assessment"]["best_offer"]["amount"] == "120000.00"
 
 
-def test_figures_hr_must_check_come_first_and_can_be_confirmed(client):
+def test_unsure_figures_give_the_verdict_right_away_and_can_be_confirmed(client):
     semi = {**PITCH_CARD, "pay_frequency": {"value": "semi_monthly", "confidence": 0.97}}
-    first = client.post("/loan-evaluator/assess", json=body("54000", 12, payslip=semi)).get_json()
-    assert first["assessment"]["verdict"] == "NEEDS_HR_CHECK"
-    assert {check["key"] for check in first["assessment"]["checks"]} == {"pay_base", "existing_deductions"}
+    first = client.post("/loan-evaluator/assess", json=body(payslip=semi)).get_json()
+    assessment = first["assessment"]
+    assert assessment["verdict"] == "AFFORDABLE" and assessment["provisional"] is True
+    assert {check["key"] for check in assessment["checks"]} == {"pay_base", "existing_deductions"}
+    assert first["explanation"]["verdict_line"] == (  # 50,000 pay base, 10,000 deductions: 10,000 a month of room
+        "The employee can borrow up to ₱240,000.00 and pay it over up to 24 months.")
     confirmed = {"pay_base": {"confirmed": True}, "existing_deductions": {"value": "5000", "confirmed": True}}
-    second = client.post("/loan-evaluator/assess", json=body("54000", 12, payslip=semi, monthly=confirmed)).get_json()
-    assert second["assessment"]["verdict"] == "AFFORDABLE"  # 50,000 pay base, 5,000 typed in by HR
+    second = client.post("/loan-evaluator/assess", json=body(payslip=semi, monthly=confirmed)).get_json()
+    assert second["assessment"]["provisional"] is False and second["assessment"]["checks"] == []
+    assert second["assessment"]["best_offer"]["amount"] == "360000.00"  # 15,000 a month of room x 24
     assert second["monthly"]["existing_deductions"]["overridden"] is True
+
+
+def test_missing_figures_stop_the_verdict(client):
+    blank = {**PITCH_CARD, "gross_pay": {"value": None}, "net_pay": {"value": None}}
+    data = client.post("/loan-evaluator/assess", json=body(payslip=blank)).get_json()
+    assert data["assessment"]["verdict"] == "NEEDS_HR_CHECK"
+    assert data["assessment"]["checks"][0]["reasons"] == [
+        "Gross pay and net pay are both missing; type the monthly amount in"]
 
 
 def test_hr_typed_figures_count_as_checked(client):
@@ -220,10 +235,18 @@ def test_explanation_without_an_api_key(client):
     assert "GEMINI_API_KEY is not set" in data["explanation"]["note"]
 
 
-def test_no_ai_call_while_figures_need_a_check(client, writer):
+def test_no_ai_call_while_a_figure_is_missing(client, writer):
+    blank = {**PITCH_CARD, "gross_pay": {"value": None}, "net_pay": {"value": None}}
+    data = client.post("/loan-evaluator/assess/explanation", json=body("54000", 12, payslip=blank)).get_json()
+    assert data["verdict"] == "NEEDS_HR_CHECK" and writer.calls == 0
+
+
+def test_a_provisional_verdict_is_still_explained(client, writer):
     semi = {**PITCH_CARD, "pay_frequency": {"value": "semi_monthly", "confidence": 0.97}}
     data = client.post("/loan-evaluator/assess/explanation", json=body("54000", 12, payslip=semi)).get_json()
-    assert data["verdict"] == "NEEDS_HR_CHECK" and writer.calls == 0
+    assert data["verdict"] == "AFFORDABLE" and writer.calls == 1
+    # the fake AI's words don't mention the figures to check, so the standard words are used
+    assert data["explanation"]["source"] == "template" and "Before deciding" in data["explanation"]["explanation"]
 
 
 def test_taglish_explanation(client):
@@ -231,21 +254,5 @@ def test_taglish_explanation(client):
     assert data["explanation"]["language"] == "tl" and data["explanation"]["headline"] == "Pasok ang loan sa policy"
 
 
-# ---------------------------------------------------------------- /policy-question
-
-def test_policy_question(app, client):
-    app.extensions[EXPLAINER_KEY] = FakeExplainer(answer={
-        "covered": True, "answer": "The longest term is 24 months.", "section": "4. Loan terms"})
-    data = client.post("/loan-evaluator/policy-question", json={"question": "What is the longest term?"}).get_json()
-    assert data["ok"] and data["covered"] and data["section"] == "4. Loan terms" and data["source"] == "ai"
-
-
-@pytest.mark.parametrize("question", ["", "hi", "x" * 301])
-def test_policy_question_length(client, question):
-    response = client.post("/loan-evaluator/policy-question", json={"question": question})
-    assert response.status_code == 400 and response.get_json()["code"] == "invalid_question"
-
-
-def test_policy_question_without_an_api_key_shows_the_closest_section(client):
-    data = client.post("/loan-evaluator/policy-question", json={"question": "Is interest charged?"}).get_json()
-    assert data["source"] == "policy_text" and data["section"] == "5. Interest"
+def test_the_policy_question_endpoint_is_gone(client):
+    assert client.post("/loan-evaluator/policy-question", json={"question": "Longest term?"}).status_code == 404

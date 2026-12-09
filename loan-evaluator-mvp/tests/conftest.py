@@ -14,6 +14,7 @@ from google import genai
 from google.genai import types
 
 from loan_evaluator.policy import LoanPolicy, load_policy
+from tests.sample_policy import SAMPLE_RULES, SAMPLE_TEXT, sample_policy
 
 ROOT = Path(__file__).resolve().parents[1]
 TODAY = date(2026, 12, 2)
@@ -29,18 +30,23 @@ def D(value: Any) -> Decimal | None:  # noqa: N802  (short on purpose: tests are
 def no_real_ai_keys(monkeypatch):
     """A key in the developer's .env must never let a test reach a real AI service."""
     for name in ("GEMINI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_FALLBACK_MODEL", "LOAN_POLICY_RULES",
-                 "LOAN_POLICY_TEXT"):
+                 "LOAN_POLICY_TEXT", "AI_GATEWAY_URL", "AI_GATEWAY_API_KEY", "AI_GATEWAY_MODEL"):
         monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture
 def policy() -> LoanPolicy:
-    return load_policy()
+    """The SAMPLE policy (40% limit, 3 to 24 months), for the general loan math."""
+    return sample_policy()
 
 
 @pytest.fixture
-def app():
-    """The demo host app with test settings. Tests put fake readers and explainers in app.extensions."""
+def cpfi() -> LoanPolicy:
+    """The app's own policy: CPFI 3.17 Loans (Salary Loan and Emergency Loan, 70% limit)."""
+    return load_policy()
+
+
+def _make_app(rules: str, text: str):
     from hr_app import create_app
     from hr_app.config import Config
 
@@ -49,8 +55,8 @@ def app():
         AI_PROVIDER = "gemini"
         GEMINI_API_KEY = ""
         ANTHROPIC_API_KEY = ""
-        LOAN_POLICY_RULES = ""
-        LOAN_POLICY_TEXT = ""
+        LOAN_POLICY_RULES = rules
+        LOAN_POLICY_TEXT = text
         EXPLANATION_LANGUAGE = "en"
         LOW_CONFIDENCE_THRESHOLD = 0.85
         LOAN_EVALUATOR_DEBUG_PREVIEW = False
@@ -59,8 +65,25 @@ def app():
 
 
 @pytest.fixture
+def app():
+    """The demo host app on the SAMPLE policy. Tests put fake readers and explainers in app.extensions."""
+    return _make_app(SAMPLE_RULES, SAMPLE_TEXT)
+
+
+@pytest.fixture
 def client(app):
     return app.test_client()
+
+
+@pytest.fixture
+def cpfi_app():
+    """The demo host app on its own policy (CPFI 3.17 Loans), as HR runs it."""
+    return _make_app("", "")
+
+
+@pytest.fixture
+def cpfi_client(cpfi_app):
+    return cpfi_app.test_client()
 
 
 @pytest.fixture
@@ -68,7 +91,7 @@ def make_policy():
     """The sample policy with some values changed, validated like the real file."""
 
     def build(**changes: Any) -> LoanPolicy:
-        data = load_policy().model_dump(mode="json")
+        data = sample_policy().model_dump(mode="json")
         for key, value in changes.items():
             if key in ("optional_rules", "interest"):
                 data[key] = {**data[key], **value}

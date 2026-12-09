@@ -203,7 +203,6 @@
       <section class="le-assess" id="le-assess" aria-labelledby="le-assess-title"
                data-assess-url="{{ url_for('loan_evaluator.assess') }}"
                data-explain-url="{{ url_for('loan_evaluator.assess_explanation') }}"
-               data-question-url="{{ url_for('loan_evaluator.policy_question') }}"
                data-limit-percent="{{ policy.limit_percent }}"
                data-pay-label="{{ policy.pay_base_label }}">
         <div class="le-assess-head">
@@ -355,23 +354,6 @@
           <p class="le-final">AI reads the salary card and explains. The loan rules decide. HR makes the final decision.</p>
         </article>
 
-        <div class="le-ask" id="le-ask">
-          <h3 class="le-ask-title">Ask about the loan policy</h3>
-          <form id="le-ask-form" novalidate>
-            <div class="input-group">
-              <input class="form-control" id="le-question" type="text" maxlength="300" autocomplete="off"
-                     aria-label="Question about the loan policy"
-                     placeholder="{{ 'e.g. What documents does an emergency loan need?' if products else 'e.g. What is the longest term?' }}">
-              <button class="btn le-btn-quiet" type="submit" id="le-ask-btn">Ask</button>
-            </div>
-          </form>
-          <div class="le-answer" id="le-answer" hidden aria-live="polite">
-            <p class="le-answer-text" id="le-answer-text"></p>
-            <p class="le-explain-source" id="le-answer-source"></p>
-            <p class="le-explain-note" id="le-answer-note" hidden></p>
-          </div>
-          <p class="le-subhint">Answers come only from the policy text{% if policy.is_sample %} (a sample for the demo){% endif %}. Anything it doesn't cover goes to HR.</p>
-        </div>
       </section>
     </div>
   </div>

@@ -160,11 +160,22 @@ def test_same_input_same_verdict(policy):
 
 # ---------------------------------------------------------------- figures HR must check
 
-def test_figures_to_check_stop_the_verdict(policy):
+def test_unsure_figures_give_a_provisional_verdict_right_away(policy):
     check = FigureCheck("pay_base", "Monthly net pay before loans", ("Converted from a semi-monthly payslip",))
     result = assess(ask(amount="54000", term=12, figures_to_check=(check,)), policy)
+    assert result.verdict is Verdict.AFFORDABLE and result.reason is Reason.WITHIN_LIMIT
+    assert result.provisional and result.checks == [check]
+    assert str(result.result.schedule.installment) == "4500.00"
+    assert result.to_json()["provisional"] is True
+    assert assess(ask(amount="54000", term=12), policy).provisional is False
+
+
+def test_a_missing_figure_stops_the_verdict_and_keeps_its_reason(policy):
+    why = FigureCheck("pay_base", "Monthly net pay before loans", ("Gross pay and net pay are both missing",))
+    unsure = FigureCheck("other_deductions", "Monthly other deductions", ("Other loan: confirm the lender",))
+    result = assess(ask(pay_base=None, figures_to_check=(why, unsure)), policy)
     assert result.verdict is Verdict.NEEDS_HR_CHECK and result.reason is Reason.CHECK_FIGURES
-    assert result.checks == [check]
+    assert result.checks == [why, unsure] and not result.provisional
     assert result.result is None and result.largest_loans == []
 
 
@@ -219,7 +230,7 @@ def test_basic_salary_cap_rule(make_policy):
     assert offers(result) == [("lower_amount", "40000.00", 12, "3333.34", "33.3")]
     assert [(o.term_months, str(o.amount)) for o in result.largest_loans] == [
         (3, "15000.00"), (6, "30000.00"), (12, "40000.00"), (18, "40000.00"), (24, "40000.00")]
-    assert result.best_offer.term_months == 12
+    assert result.best_offer.term_months == 24  # the cap is reached at 12 months, and still fits over 24
     assert assess(ask(amount="54000", term=12), capped).verdict is Verdict.NEEDS_HR_CHECK  # no basic salary
 
 

@@ -11,7 +11,6 @@ from . import loan_evaluator_bp as bp
 from .ai.factory import explainer_for_app, extractor_for_app
 from .errors import FileReadError, LoanEvaluatorError, UnsupportedFileError
 from .schemas import AssessRequest
-from .services.explanation import answer_question
 from .services.extraction import ExtractionSettings, run_extraction
 from .services.loan_assessment import (
     AssessmentSettings, assessment_response, explanation_response, monthly_figures_for, run_assessment,
@@ -22,7 +21,6 @@ from .services.monthly_figures import (
 from .services.normalizer import ALLOWED_EXTENSIONS, normalize_upload
 
 log = logging.getLogger("loan_evaluator")
-MAX_QUESTION_CHARS = 300
 _FIELD_NAMES = {
     "amount": "the loan amount", "term_months": "the term", "date_hired": "the date hired", "status": "the status",
     "pay_base": "the monthly pay figure", "existing_deductions": "the monthly existing deductions",
@@ -171,21 +169,6 @@ def assess_explanation():
     run = run_assessment(payload, settings)
     app = current_app._get_current_object()
     return jsonify(explanation_response(run, settings, _language(payload.language), lambda: explainer_for_app(app)))
-
-
-@bp.post("/policy-question")
-def policy_question():
-    data = _json_body()
-    question = " ".join(str(data.get("question") or "").split())
-    if len(question) < 3 or len(question) > MAX_QUESTION_CHARS:
-        raise LoanEvaluatorError(f"Type a question about the loan policy (up to {MAX_QUESTION_CHARS} characters).",
-                                 code="invalid_question")
-    settings = _assessment_settings()
-    app = current_app._get_current_object()
-    answer = answer_question(question, settings.policy, settings.policy_text, _language(data.get("language")),
-                             lambda: explainer_for_app(app))
-    log.info("policy question answered source=%s covered=%s", answer["source"], answer["covered"])
-    return jsonify(ok=True, **answer)
 
 
 @bp.post("/preview")

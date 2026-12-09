@@ -2,7 +2,7 @@
   "name": "CPFI Benefits Administration Policy: 3.17 Loans",
   "version": "CPFI-HRM-OT-05 2022 REV 01, effective January 1, 2023",
   "is_sample": false,
-  "note": "From the CPFI HR Manual, section 3.17 Loans. How the tool reads it (confirm with HR and Finance): the 70% limit applies to loan and other deductions against monthly net pay before those deductions; the Salary Loan's 8% a year is added on to the amount borrowed and paid over 12 months in 24 semi-monthly installments; the Emergency Loan is paid in equal semi-monthly installments over 8 months; the job level comes from the position on the salary card, and the Rank and File maximums apply until HR chooses another level. A daily rate is turned into a monthly salary with 313 days a year, as CPFI's salary card does (daily rate = monthly rate x 12 / 313).",
+  "note": "From the CPFI HR Manual, section 3.17 Loans. How the tool reads it (confirm with HR and Finance): the 70% limit applies to loan and other deductions against monthly net pay before those deductions; the Salary Loan's 8% a year is added on to the amount borrowed and paid over 12 months in 24 semi-monthly installments; the verdict offers the Salary Loan only (the Emergency Loan is not assessed by this tool); the job level comes from the position on the salary card, and the Rank and File maximums apply until HR chooses another level. A daily rate is turned into a monthly salary with 313 days a year, as CPFI's salary card does (daily rate = monthly rate x 12 / 313).",
   "max_deduction_ratio": "0.70",
   "pay_base": "net_before_loans",
   "count_other_deductions": true,
@@ -52,25 +52,6 @@
         "Subject to evaluation and approval"
       ],
       "section": "3.17.2 Salary Loan"
-    },
-    {
-      "key": "emergency",
-      "name": "Emergency Loan",
-      "term_months": 8,
-      "installments_per_month": 2,
-      "interest": {"method": "none", "annual_rate": "0"},
-      "min_service_months": 6,
-      "max_amount": {"rank_and_file": "25000", "supervisor": "35000", "section_manager": "50000",
-                     "department_manager": "75000", "executive": "100000"},
-      "existing_loan": "within_max",
-      "existing_loan_row": "emergency_loan",
-      "conditions": [
-        "At least 6 months of service",
-        "Only for: hospitalization or medical treatment of the employee or immediate family; death of a family member; living or working in an area declared under a state of calamity; fire and other accidents",
-        "Loan application form plus one supporting document (e.g. certificate of confinement, death certificate, LGU certificate, government narrative report)",
-        "Approval of the HR Manager"
-      ],
-      "section": "3.17.3 Emergency Loan"
     }
   ],
   "sections": {

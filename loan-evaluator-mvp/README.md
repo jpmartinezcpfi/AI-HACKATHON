@@ -1,8 +1,8 @@
 # Employee Loan Evaluator (MVP)
 
 HR uploads one employee's salary card (payslip) in any layout: Excel (.xlsx, .xls), CSV, or PDF,
-including scanned PDFs. An AI model reads it (Google Gemini on its free tier by default, or Claude),
-and the details fill an editable form where every value shows how sure the AI was. The loan rules
+including scanned PDFs. An AI model reads it (by default a model on AWS Bedrock, reached through the
+company's AI Gateway; Google Gemini or Claude can be used instead), and the details fill an editable form where every value shows how sure the AI was. The loan rules
 then work out how much the employee can borrow and over how many months without loan deductions
 going above the policy's limit, and the AI explains the verdict in English or Taglish.
 
@@ -10,8 +10,8 @@ going above the policy's limit, and the AI explains the verdict in English or Ta
 number come from plain code that applies the loan policy; the AI never changes them, and its wording
 is shown only after the server checks it against those numbers.
 
-Scope: upload → AI extraction → form with confidence levels → loan assessment and explanation →
-questions about the policy. No database or login. The loan policy shipped here is a **sample** taken
+Scope: upload → AI extraction → form with confidence levels → loan assessment and explanation. The
+verdict offers the **Salary Loan** (CPFI 3.17.2); the Emergency Loan is not part of the verdict. No database or login. The loan policy shipped here is a **sample** taken
 from the pitch deck (40% of monthly net pay, 3 to 24 months, no interest); replace it with the
 official policy before real use (see "The loan policy").
 
@@ -50,7 +50,7 @@ script policy don't get in the way. Copy each command from its own box and run i
    ```
 
 4. Install the dependencies. This takes a few minutes. Run it again whenever you update the project,
-   since new versions can add packages (this one adds `pytest` for the tests):
+   since new versions can add packages (this one adds `httpx2` and `pypdfium2` for the AI Gateway):
 
    ```powershell
    .venv\Scripts\python -m pip install -r requirements.txt
@@ -63,19 +63,23 @@ script policy don't get in the way. Copy each command from its own box and run i
    copy .env.example .env
    ```
 
-   Get a free Gemini API key: open <https://aistudio.google.com/apikey>, sign in with a Google
-   account, click **Create API key**, and copy the key. Don't set up billing for it, so it stays on
-   the free tier. Then open `.env`, paste the key right after `GEMINI_API_KEY=` with nothing else on
-   that line (no spaces or quotes), and save:
+   The AI runs on AWS Bedrock, with the key from the company's **AI Gateway** portal. Copy your API
+   key and the Bedrock model ID (one that reads images, such as `global.anthropic.claude-sonnet-4-6`).
+   Open `.env`, set `AI_PROVIDER=bedrock`, paste them right after `AI_GATEWAY_API_KEY=` and
+   `AI_GATEWAY_MODEL=` with nothing else on the line (no spaces or quotes), and save. A key that starts
+   with `ABSK` is an Amazon Bedrock API key: leave `AI_GATEWAY_URL` empty, and the app calls Amazon
+   Bedrock directly in `AI_GATEWAY_REGION` (`us-east-1` unless the portal shows another Region). Only
+   if the portal gives you a gateway address instead (usually ending in `/v1`), put it after
+   `AI_GATEWAY_URL=`.
 
    ```powershell
    notepad .env
    ```
 
-   On the free tier, Google may use what you upload to improve its products, so upload only the
-   fake sample cards. To use Claude instead (paid, prepaid credits), set `AI_PROVIDER=claude` and
-   fill in `ANTHROPIC_API_KEY` from the Claude Console's API keys page,
-   <https://platform.claude.com/settings/keys>.
+   If the portal says to send the key in a header other than `Authorization` (for example
+   `x-api-key`), put that name after `AI_GATEWAY_AUTH_HEADER=`. Tuni on the Employee Portal uses the
+   same settings. Gemini (`AI_PROVIDER=gemini`, `GEMINI_API_KEY`) and Claude (`AI_PROVIDER=claude`,
+   `ANTHROPIC_API_KEY`) still work where they are allowed.
 
    The app reads `.env` only when it starts, so after changing it later, stop the app with
    **Ctrl+C** and start it again (step 6).
@@ -220,12 +224,6 @@ Press **Go to the loan assessment** (or scroll down).
 5. If the form or any figure changes after a verdict, the verdict is marked out of date until you
    press **Assess** again.
 
-### 3. Ask about the loan policy
-
-Type a question such as "What is the longest term?" under **Ask about the loan policy**. Answers come
-only from the policy text and name the section they come from. Questions the policy doesn't answer
-get "The loan policy doesn't cover this. Please check with HR."
-
 ## The loan policy
 
 Two files in `loan_evaluator/policy/` hold the policy:
@@ -338,7 +336,7 @@ employee_app/                    the Employee Portal: a separate app that hosts 
 portal_shell/                    the header both portals share (logo, links, account menu)
 loan_evaluator/                  the blueprint: copy this folder into the real app
   routes.py                      page, /extract, /monthly-figures, /assess, /assess/explanation,
-                                 /policy-question, /preview (debug only)
+                                 /preview (debug only)
   schemas.py                     Pydantic models: the AI's answers and what the page sends
   errors.py                      errors whose messages are shown to HR
   policy/                        loan_policy.json (the rules), loan_policy.md (the text), loader
@@ -357,12 +355,16 @@ loan_evaluator/                  the blueprint: copy this folder into the real a
   ai/claude_extractor.py         Claude salary-card reader (forced record_payslip tool)
   ai/claude_explainer.py         Claude explanations and policy answers
   ai/prompts.py                  every prompt, and the PH payslip label glossary
-  ai/factory.py                  picks the provider from AI_PROVIDER (gemini or claude)
+  ai/gateway_client.py           AWS Bedrock: Converse with a Bedrock API key, or an OpenAI-style gateway; errors
+  ai/gateway_extractor.py        AI Gateway salary-card reader (same prompt and record_payslip tool as Claude)
+  ai/gateway_explainer.py        AI Gateway explanations
+  ai/pdf_pages.py                a PDF as page text and page images, for the AI Gateway
+  ai/factory.py                  picks the provider from AI_PROVIDER (bedrock, gemini or claude)
   templates/, static/            the page, its CSS, loan_evaluator.js (form, pills), assessment.js
 policy_chat/                     Tuni, the loan policy chatbot on the Employee Portal (see below)
   policy/loans_3_17.md           the policy text: Tuni's only source
   prompt.py                      Tuni's rules + the policy text
-  chat_ai.py                     Gemini and Claude chat clients, picked from AI_PROVIDER
+  chat_ai.py                     AI Gateway (Bedrock), Gemini and Claude chat clients, picked from AI_PROVIDER
   routes.py                      POST /policy-chat/ask
   templates/, static/            the chat widget, its CSS and JS, and the tuna avatar
 scripts/                         sample generator, reading check, loan scenarios, Tuni answer check
@@ -529,14 +531,19 @@ DPO before real employees use it.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `AI_PROVIDER` | `gemini` | `gemini` (free tier) or `claude` (paid); used for reading and for explanations |
+| `AI_PROVIDER` | `bedrock` | `bedrock` (AWS Bedrock through the AI Gateway), `gemini` or `claude`; used for reading, explanations and Tuni |
+| `AI_GATEWAY_API_KEY` | (none) | Your key from the AI Gateway portal. An Amazon Bedrock API key (starts with `ABSK`) calls Bedrock directly |
+| `AI_GATEWAY_MODEL` | (none) | The Bedrock model ID the portal lists, e.g. `global.anthropic.claude-sonnet-4-6`; it must read images (PDF salary cards) |
+| `AI_GATEWAY_REGION` | `us-east-1` | The AWS Region to call Bedrock in, when `AI_GATEWAY_URL` is empty |
+| `AI_GATEWAY_URL` | (none) | Only for an OpenAI-style gateway in front of Bedrock: its address, usually ending in `/v1`; the app calls `/chat/completions` on it |
+| `AI_GATEWAY_AUTH_HEADER` | `Authorization` | Sent as `Bearer <key>`; set another header name (such as `x-api-key`) if the portal says so |
 | `GEMINI_API_KEY` | (none) | Required for Gemini |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model |
 | `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Tried once when the main model is busy or out of free requests; empty turns it off |
 | `ANTHROPIC_API_KEY` | (none) | Required for Claude |
 | `AI_MODEL` | `claude-sonnet-5-5` | Claude model |
-| `AI_TIMEOUT_SECONDS` | `120` | Per request, both providers; scanned PDFs are the slowest. Explanations use at most 60 |
-| `AI_MAX_TOKENS` | `8000` | Claude's answer budget for reading; doubled once if a reply is cut off |
+| `AI_TIMEOUT_SECONDS` | `120` | Per request, all providers; scanned PDFs are the slowest. Explanations use at most 60 |
+| `AI_MAX_TOKENS` | `8000` | The answer budget for reading (AI Gateway and Claude); doubled once if a reply is cut off |
 | `LOW_CONFIDENCE_THRESHOLD` | `0.85` | Below this, values and monthly figures are marked for checking |
 | `MAX_UPLOAD_MB` | `10` | Upload limit (checked in the browser and on the server) |
 | `LOAN_POLICY_RULES` | (sample) | Path to the policy rules (.json); empty uses `loan_evaluator/policy/loan_policy.json` |
@@ -608,8 +615,7 @@ left; `counter_offers`; `largest_loans`; `checks`), `explanation` (the standard 
 `POST /loan-evaluator/assess/explanation` takes the same JSON and returns `{"verdict", "reason",
 "explanation"}`, where `explanation.source` is `ai` when the AI's wording passed the checks and
 `template` otherwise (with a `note` saying why). `POST /loan-evaluator/monthly-figures` takes the same
-JSON and returns only `monthly` (no AI). `POST /loan-evaluator/policy-question` takes
-`{"question": "...", "language": "en"}` and returns `{"covered", "answer", "section", "source", "note"}`.
+JSON and returns only `monthly` (no AI).
 
 ## Privacy
 
@@ -636,6 +642,14 @@ free tier, Google may use what you send to improve its products, which rules out
 | "Standard explanation" with "AI explanation not available: ..." | The AI is busy, out of free requests or not set up (the note says which). The verdict doesn't need the AI; try again later for the AI's wording. |
 | "The AI's wording didn't pass the number and verdict checks" | The AI used a number or a word that didn't match the verdict, so the standard wording is shown. Nothing to fix; it's the guardrail working. |
 | "The salary card or the figures changed after this verdict" | Something changed after the last **Assess**. Press **Assess** again. |
+| "AI_GATEWAY_API_KEY is not set" or "AI_GATEWAY_MODEL is not set" | Copy the value from the AI Gateway portal into `.env` (setup step 5) and restart the app. |
+| "AI_GATEWAY_URL is not set, and the key isn't an Amazon Bedrock API key" | A key that starts with `ABSK` needs no address. Otherwise copy the gateway address from the portal into `AI_GATEWAY_URL`. |
+| "Amazon Bedrock didn't accept the model ... in us-east-1" | Copy the model ID again from the portal, and set `AI_GATEWAY_REGION` to the Region the portal shows. |
+| "Amazon Bedrock refused the request (403). It said: ..." | Bedrock's own reason follows. Run `.venv\Scripts\python scripts\check_bedrock.py`: it tests the key in several Regions and model IDs, says which one works and what to put in `.env`, and explains the answers. |
+| "The AI Gateway rejected the API key, or the key isn't allowed to use ..." | Copy the key again from the portal, check that the model is one your key may use, and restart the app. If the portal names a header such as `x-api-key`, set `AI_GATEWAY_AUTH_HEADER`. |
+| "The AI Gateway didn't find the model ... or the address" | `AI_GATEWAY_MODEL` must match a name the portal lists exactly, and `AI_GATEWAY_URL` usually ends in `/v1`. |
+| "Couldn't reach the AI Gateway at ..." | Check `AI_GATEWAY_URL`, and that you're on the company network or VPN. |
+| "The model ... can't read images" | PDF salary cards are sent as page images. Choose a model that reads images (for example a Claude model) in `AI_GATEWAY_MODEL`. |
 | "GEMINI_API_KEY is not set" | Put the key in `.env` (setup step 5), check that `AI_PROVIDER=gemini`, and restart the app. |
 | "The Gemini API key was rejected" | The `GEMINI_API_KEY` line in `.env` must hold the whole key and nothing else; restart the app after fixing it. Still rejected: create a new key in Google AI Studio. |
 | "Gemini is busy or having trouble right now" | Both the main and the fallback model were busy. Wait a minute and try again; the terminal's "Gemini" lines show what Google answered. |

@@ -1,0 +1,30 @@
+{
+  "name": "Employee Salary Loan Policy",
+  "version": "SAMPLE from the pitch deck",
+  "is_sample": true,
+  "note": "Sample values from the pitch. Replace them with the official loan policy (and update loan_policy.md to match) before real use.",
+  "max_deduction_ratio": "0.40",
+  "pay_base": "net_before_loans",
+  "count_other_deductions": true,
+  "exclude_from_existing_deductions": ["PAGIBIG_MP2"],
+  "term_options": [3, 6, 12, 18, 24],
+  "max_term_months": 24,
+  "interest": {"method": "none", "annual_rate": "0"},
+  "amount_step": "100",
+  "days_per_year": 261,
+  "employment_statuses": ["Regular", "Probationary", "Contractual", "Project-based"],
+  "optional_rules": {
+    "max_loan_multiple_of_basic": null,
+    "min_remaining_pay": null,
+    "eligible_employment_statuses": null,
+    "min_tenure_months": null
+  },
+  "sections": {
+    "eligibility": "2. Who can apply",
+    "limit": "3. Deduction limit",
+    "terms": "4. Loan terms",
+    "interest": "5. Interest",
+    "counter_offers": "6. When a request doesn't fit",
+    "decision": "7. Review and decision"
+  }
+}

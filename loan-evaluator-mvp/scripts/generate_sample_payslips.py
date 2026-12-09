@@ -8,8 +8,8 @@ Cards
                             block, a zero "Coop Loan" line, and an employer-share block that must be ignored.
   02_columnar_merged.xlsx   Excel, one employee row under merged group headers, semi-monthly. Pag-IBIG MPL,
                             MP2 (savings, not a loan), cash advance, and ER/EC columns that must be ignored.
-  03_digital_taglish.pdf    Digital PDF with Taglish labels (Sahod, Kaltas, Vale), daily rate, an ambiguous
-                            "Salary Loan", and a planted instruction in the footer that must be ignored.
+  03_digital_taglish.pdf    Digital PDF with Taglish labels (Sahod, Kaltas, Vale), daily rate, a "Salary Loan"
+                            naming no lender (the company's), and a planted instruction in the footer that must be ignored.
   04_scanned.pdf            Image-only "scanned" PDF, monthly. Pag-IBIG calamity + housing loans, coop loan,
                             leading-zero employee number, employer-share line.
   05_weekly_export.csv      CSV payroll export, weekly, daily rate. SSS salary + calamity loans, HDMF loan.
@@ -326,9 +326,10 @@ def card_03_digital(out: Path) -> dict:
             "basic_salary": "750.00", "basic_salary_basis": "daily_rate",
             "gross_pay": cents(gross), "total_deductions": cents(total), "net_pay": cents(net),
         },
-        loans={"sss": None, "pagibig": None,
+        loans={"sss": None, "pagibig": None,  # a "Salary Loan" naming no lender is the company's
+               "salary_loan": {"amount": "800.00", "balance": "4000.00"},
                "company": {"amount": "3500.00", "balance": "12000.00"},
-               "other": {"amount": "800.00", "balance": "4000.00"}},
+               "other": None},
         contributions={"withholding_tax": None, "sss": None, "philhealth": None, "pagibig": None},
         special=["prompt_injection"],
     )

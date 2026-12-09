@@ -49,33 +49,71 @@ def value(figure) -> str | None:
 
 def test_monthly_payslip(policy):
     result = figures(card(), policy)
+    assert list(result) == ["pay_base", "existing_deductions", "other_deductions", "basic_salary"]
     assert value(result["pay_base"]) == "26425.00"  # 30,000 - 1,500 - 1,125 - 750 - 200
-    assert value(result["existing_deductions"]) == "3300.00"  # SSS loan + company loan + canteen; MP2 left out
+    assert value(result["existing_deductions"]) == "3000.00"  # SSS loan + company loan
+    assert value(result["other_deductions"]) == "300.00"  # canteen; MP2 left out
     assert value(result["basic_salary"]) == "28000.00"
     assert not any(f.needs_check for f in result.values())
     assert result["pay_base"].confidence == 0.97  # the lowest of frequency, gross pay and contributions
-    assert result["existing_deductions"].confidence == 0.9
-    assert any("MP2" in note for note in result["existing_deductions"].notes)
+    assert result["existing_deductions"].confidence == 0.93
+    assert result["other_deductions"].confidence == 0.9
+    assert any("MP2" in note for note in result["other_deductions"].notes)
     assert [line["label"] for line in result["existing_deductions"].breakdown] == [
-        "SSS loan", "Company loan / cash advance", "Canteen"]
+        "SSS loan", "Other company loan / cash advance"]
+    assert [line["label"] for line in result["other_deductions"].breakdown] == ["Canteen"]
+
+
+def test_a_loan_without_a_named_lender_is_an_unclear_other_deduction(policy):
+    unclear = card(loans={"sss": {"value": "1000", "confidence": 0.96},
+                          "other": {"value": "800", "confidence": 0.95}}, net_pay={"value": "23825"})
+    result = figures(unclear, policy)
+    other = result["other_deductions"]
+    assert value(result["existing_deductions"]) == "1000.00"
+    assert value(other) == "1100.00"  # the unnamed loan + canteen
+    assert other.needs_check and "doesn't say whose loan this is" in other.check_reasons[0]
+    assert not result["existing_deductions"].needs_check
+    confirmed = card(loans={"other": {"value": "800", "confidence": 0.95, "confirmed": True}},
+                     net_pay={"value": "24825"})
+    assert not figures(confirmed, policy)["other_deductions"].needs_check
+    table_line = card(other_deductions=[{"label": "Salary Loan", "category": "OTHER_LOAN", "value": "800",
+                                         "confidence": 0.8}])
+    other = figures(table_line, policy)["other_deductions"]
+    assert other.confidence == 0.8 and len(other.check_reasons) == 2  # low confidence and no lender
 
 
 def test_semi_monthly_payslip_is_doubled_and_flagged(policy):
     result = figures(card(pay_frequency={"value": "semi_monthly"}), policy)
     assert value(result["pay_base"]) == "52850.00"
-    assert value(result["existing_deductions"]) == "6600.00"
+    assert value(result["existing_deductions"]) == "6000.00"
+    assert value(result["other_deductions"]) == "600.00"
     assert value(result["basic_salary"]) == "28000.00"  # the basis says monthly: no conversion
     assert result["pay_base"].needs_check and result["existing_deductions"].needs_check
+    assert result["other_deductions"].needs_check
     assert "semi-monthly" in result["pay_base"].check_reasons[0]
     assert not result["basic_salary"].needs_check
 
 
-def test_weekly_payslip_without_contributions(policy):
+def test_weekly_payslip_without_contributions_uses_the_government_tables(policy):
     result = figures(card(pay_frequency={"value": "weekly"}, gross_pay={"value": "6000"}, contributions={}),
                      policy)
-    assert value(result["pay_base"]) == "26000.00"  # 6,000 x 52 / 12
+    # a week: SSS 300.00 (5% of a 26,000 credit, x 12/52), PhilHealth 161.54 (2.5% of 28,000 basic),
+    # Pag-IBIG 46.15 (200 a month), tax 102.65 (weekly table on 5,492.31); (6,000 - 610.34) x 52 / 12
+    assert value(result["pay_base"]) == "23355.19"
     reasons = " ".join(result["pay_base"].check_reasons)
-    assert "weekly" in reasons and "No tax or government contributions" in reasons
+    assert "weekly" in reasons and "No tax or government contributions" not in reasons
+    note = " ".join(result["pay_base"].notes)
+    assert "government tables: withholding tax, sss contribution, philhealth contribution, pag-ibig contribution" in note
+
+
+def test_only_missing_items_come_from_the_government_tables(policy):
+    shown = card(contributions={"sss": {"value": "1125", "confidence": 0.97}})
+    result = figures(shown, policy)
+    # SSS as printed; PhilHealth 700 and Pag-IBIG 200 from the tables; tax on 30,000 - 2,025 = 27,975: 1,071.30
+    assert value(result["pay_base"]) == "26903.70"
+    assert "withholding tax, philhealth contribution, pag-ibig contribution" in " ".join(result["pay_base"].notes)
+    assert figures(card(), policy)["pay_base"].notes == [
+        "Gross pay minus withholding tax and SSS, PhilHealth and Pag-IBIG contributions."]
 
 
 def test_low_confidence_source_is_named(policy):
@@ -115,9 +153,10 @@ def test_unknown_frequency_is_treated_as_monthly_and_flagged(policy):
 
 
 def test_no_deductions_means_zero_and_nothing_to_check(policy):
-    result = figures(card(pay_frequency={"value": "semi_monthly"}, loans={}, other_deductions=[]), policy)
-    existing = result["existing_deductions"]
-    assert value(existing) == "0.00" and not existing.needs_check
+    result = figures(card(pay_frequency={"value": "semi_monthly"}, loans={}, other_deductions=[],
+                          net_pay={"value": "26425"}), policy)
+    for key in ("existing_deductions", "other_deductions"):
+        assert value(result[key]) == "0.00" and not result[key].needs_check and result[key].confidence is None
 
 
 def test_loan_without_an_amount_needs_a_check(policy):
@@ -133,7 +172,9 @@ def test_categories_moved_by_hr_are_respected(make_policy):
         {"label": "Tax adj.", "category": "WITHHOLDING_TAX", "value": "100", "confidence": 0.95},
     ]
     result = figures(card(other_deductions=others), strict)
-    assert value(result["existing_deductions"]) == "3400.00"  # loans + coop loan; canteen not counted
+    assert value(result["existing_deductions"]) == "3400.00"  # loans + coop loan
+    assert value(result["other_deductions"]) == "0.00"  # canteen not counted by this policy
+    assert any("counts loans only" in note for note in result["other_deductions"].notes)
     assert value(result["pay_base"]) == "26325.00"  # the tax line counts as tax
 
 
@@ -159,7 +200,8 @@ def test_hr_can_confirm_or_type_over_a_figure(policy):
     pay_base, existing = result["pay_base"], result["existing_deductions"]
     assert value(pay_base) == "50000.00" and pay_base.overridden and not pay_base.needs_check
     assert str(pay_base.computed_value) == "52850.00"
-    assert value(existing) == "6600.00" and existing.confirmed and not existing.needs_check
+    assert value(existing) == "6000.00" and existing.confirmed and not existing.needs_check
+    assert result["other_deductions"].needs_check  # confirming one figure doesn't confirm the others
     assert pay_base.to_json()["computed_value"] == "52850.00"
 
 
@@ -186,7 +228,18 @@ def test_prefill_from_a_real_summary(policy):
     summary = build_summary(extraction, checks={}, threshold=THRESHOLD)
     prefill = prefill_from_summary(summary, policy, THRESHOLD)
     assert prefill["pay_base"]["value"] == "26425.00"
-    assert prefill["existing_deductions"]["value"] == "3300.00"
+    assert prefill["existing_deductions"]["value"] == "3000.00"
+    assert prefill["other_deductions"]["value"] == "300.00"
     assert prefill["basic_salary"]["value"] == "28000.00"
     assert prefill["pay_base"]["needs_check"] is False
     assert set(prefill["pay_base"]) >= {"label", "confidence", "check_reasons", "notes", "breakdown"}
+
+
+def test_money_taken_without_a_line_counts_as_an_other_deduction(policy):
+    result = figures(card(net_pay={"value": "22125"}), policy)  # ₱500 less than every deduction shown explains
+    other = result["other_deductions"]
+    assert value(other) == "800.00"  # canteen 300 + 500 not itemized
+    assert ("Not itemized on the payslip", "500.00") in [(line["label"], line["amount"]) for line in other.breakdown]
+    assert other.needs_check and "net pay is ₱500.00 lower" in other.check_reasons[-1]
+    assert result["pay_base"].check_reasons == []  # the gap explains the totals, so they aren't flagged twice
+    assert value(figures(card(), policy)["other_deductions"]) == "300.00"  # nothing missing: nothing added

@@ -9,14 +9,14 @@ from loan_evaluator.ai.claude_explainer import ClaudeExplainer
 from loan_evaluator.ai.claude_extractor import ClaudeExtractor
 from loan_evaluator.ai.gemini_explainer import GeminiExplainer
 from loan_evaluator.errors import AIConfigError, LoanEvaluatorError
-from loan_evaluator.policy import load_policy_text
+from tests.sample_policy import sample_policy_text
 from loan_evaluator.services.affordability import AssessmentInput, assess
 from loan_evaluator.services.explanation import build_facts
 from loan_evaluator.services.normalizer import normalize_upload
 
 from .conftest import FALLBACK, PRIMARY, TODAY, D, GeminiMock, gemini_error, gemini_ok, gemini_quota
 
-POLICY_TEXT = load_policy_text()
+POLICY_TEXT = sample_policy_text()
 WORDS = {"headline": "The loan fits the policy",
          "explanation": "A monthly installment of ₱4,500.00 keeps deductions at 38.0% of net pay, within the 40% limit.",
          "counter_offer_sentence": None, "policy_reference": "3. Deduction limit"}

@@ -1,7 +1,9 @@
-"""Chat with the configured AI provider (Gemini or Claude). One call per question; nothing is stored.
+"""Chat with the configured AI provider (AWS Bedrock, Gemini or Claude). One call per question; nothing is
+stored.
 
-Uses the same .env settings as the salary card reader (AI_PROVIDER, GEMINI_API_KEY, GEMINI_MODEL,
-ANTHROPIC_API_KEY, AI_MODEL, GEMINI_FALLBACK_MODEL), plus CHAT_TIMEOUT_SECONDS.
+Uses the same .env settings as the salary card reader (AI_PROVIDER; for bedrock AI_GATEWAY_API_KEY,
+AI_GATEWAY_MODEL, AI_GATEWAY_REGION or AI_GATEWAY_URL, and AI_GATEWAY_AUTH_HEADER; GEMINI_API_KEY,
+GEMINI_MODEL, GEMINI_FALLBACK_MODEL; ANTHROPIC_API_KEY, AI_MODEL), plus CHAT_TIMEOUT_SECONDS.
 
 When the main Gemini model is overloaded (5xx, e.g. 503 "high demand"), the question is asked once more
 on the backup model (GEMINI_FALLBACK_MODEL, default gemini-3.5-flash-lite), like the card reader does.
@@ -16,6 +18,7 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Literal, Mapping
+from urllib.parse import quote, urlsplit
 
 import anthropic
 import httpx2
@@ -200,9 +203,147 @@ class ClaudeChatClient(ChatClient):
         return text
 
 
+class GatewayChatClient(ChatClient):
+    """AWS Bedrock models with the key from the company's AI Gateway portal: Amazon Bedrock's Converse API for
+    an Amazon Bedrock API key (it starts with ABSK), or the OpenAI-style chat API at AI_GATEWAY_URL. One call
+    per question, never retried, so a chat doesn't hang."""
+
+    provider = "bedrock"
+
+    def __init__(self, *, base_url: str, api_key: str, model: str, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+                 auth_header: str = "Authorization", region: str = "us-east-1", client: Any = None):
+        base_url = (base_url or "").strip().rstrip("/")
+        if not base_url and (api_key or "").startswith(("ABSK", "bedrock-api-key-")):
+            base_url = f"https://bedrock-runtime.{(region or 'us-east-1').strip()}.amazonaws.com"
+        if client is None and not api_key:
+            raise ChatConfigError("AI_GATEWAY_API_KEY is not set. Copy your key from the AI Gateway portal into .env "
+                                  "and restart the app.")
+        if client is None and not base_url:
+            raise ChatConfigError("AI_GATEWAY_URL is not set, and the key isn't an Amazon Bedrock API key. Copy the "
+                                  "gateway address from the AI Gateway portal into .env and restart the app.")
+        if not model:
+            raise ChatConfigError("AI_GATEWAY_MODEL is not set. Use the model name the AI Gateway portal lists, then "
+                                  "restart the app.")
+        self.model = model
+        self.timeout_seconds = timeout_seconds
+        self.converse = bool(re.search(r"(^|\.)bedrock-runtime(-fips)?\.[a-z0-9-]+\.amazonaws\.com$",
+                                       (urlsplit(base_url).hostname or "").lower()))
+        header = (auth_header or "Authorization").strip()
+        headers = {header: f"Bearer {api_key}" if header.lower() == "authorization" else api_key}
+        self.client = client or httpx2.Client(base_url=base_url, headers=headers, timeout=timeout_seconds)
+        self.temperature_ok = True  # False once the service turns temperature down for this model
+
+    def reply(self, system: str, history: list[ChatTurn], message: str) -> str:
+        turns = [*((turn.role, turn.text) for turn in history), ("user", message)]
+        path, body = self._converse_request(system, turns) if self.converse else self._chat_request(system, turns)
+        started = time.monotonic()
+        response = self._post(path, body)
+        if response.status_code == 400 and self.temperature_ok and "temperature" in _gateway_error(response).lower():
+            self.temperature_ok = False
+            path, body = self._converse_request(system, turns) if self.converse else self._chat_request(system, turns)
+            response = self._post(path, body)
+        if response.status_code >= 400:
+            raise self._translate(response)
+        try:
+            data = response.json()
+            text, cut_off, tokens_in, tokens_out = (self._read_converse(data) if self.converse
+                                                    else self._read_chat(data))
+        except (ValueError, AttributeError, TypeError, IndexError, KeyError) as exc:
+            raise _no_answer() from exc
+        log.info("Tuni reply: provider=bedrock model=%s elapsed_ms=%d tokens_in=%s tokens_out=%s", self.model,
+                 (time.monotonic() - started) * 1000, tokens_in, tokens_out)
+        if cut_off:
+            raise _cut_off()
+        if not text:
+            raise _no_answer()
+        return text
+
+    def _chat_request(self, system: str, turns: list[tuple[str, str]]) -> tuple[str, dict[str, Any]]:
+        messages = [{"role": "system", "content": system}, *({"role": role, "content": text} for role, text in turns)]
+        body: dict[str, Any] = {"model": self.model, "messages": messages, "max_tokens": MAX_OUTPUT_TOKENS}
+        if self.temperature_ok:
+            body["temperature"] = TEMPERATURE
+        return "/chat/completions", body
+
+    def _converse_request(self, system: str, turns: list[tuple[str, str]]) -> tuple[str, dict[str, Any]]:
+        messages: list[dict[str, Any]] = []
+        for role, text in turns:  # Converse wants the two sides to alternate: join turns in a row
+            if messages and messages[-1]["role"] == role:
+                messages[-1]["content"].append({"text": text})
+            else:
+                messages.append({"role": role, "content": [{"text": text}]})
+        inference: dict[str, Any] = {"maxTokens": MAX_OUTPUT_TOKENS}
+        if self.temperature_ok:
+            inference["temperature"] = TEMPERATURE
+        body = {"system": [{"text": system}], "messages": messages, "inferenceConfig": inference}
+        return f"/model/{quote(self.model, safe='')}/converse", body
+
+    @staticmethod
+    def _read_chat(data: dict[str, Any]) -> tuple[str, bool, Any, Any]:
+        choice = (data.get("choices") or [{}])[0]
+        content = (choice.get("message") or {}).get("content")
+        if isinstance(content, list):  # content as parts
+            content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+        usage = data.get("usage") or {}
+        text = content.strip() if isinstance(content, str) else ""
+        return text, choice.get("finish_reason") == "length", usage.get("prompt_tokens"), usage.get("completion_tokens")
+
+    @staticmethod
+    def _read_converse(data: dict[str, Any]) -> tuple[str, bool, Any, Any]:
+        blocks = ((data.get("output") or {}).get("message") or {}).get("content") or []
+        text = "".join(block.get("text", "") for block in blocks if isinstance(block, dict)).strip()
+        usage = data.get("usage") or {}
+        return text, data.get("stopReason") == "max_tokens", usage.get("inputTokens"), usage.get("outputTokens")
+
+    def _post(self, path: str, body: dict[str, Any]) -> httpx2.Response:
+        try:
+            return self.client.post(path, json=body)
+        except httpx2.TimeoutException as exc:
+            raise ChatServiceError(TIMED_OUT, code="ai_timeout") from exc
+        except httpx2.TransportError as exc:
+            raise ChatServiceError(UNREACHABLE, code="ai_unreachable") from exc
+
+    def _translate(self, response: httpx2.Response) -> Exception:
+        status, message = response.status_code, _gateway_error(response)
+        log.warning("AI service error %s on %s: %s", status, self.model, message[:200])
+        if status in (401, 403):
+            return ChatConfigError(KEY_REJECTED)
+        if status == 404 or (status == 400 and re.search(r"model identifier|inference profile|model id",
+                                                         message.lower())):
+            return ChatConfigError(f"Model '{self.model}' wasn't found. Check AI_GATEWAY_MODEL in .env (and "
+                                   "AI_GATEWAY_REGION or AI_GATEWAY_URL).")
+        if status == 429:
+            return ChatServiceError(RATE_LIMITED, code="rate_limited")
+        return ChatServiceError(BUSY, code="ai_busy")
+
+
+def _gateway_error(response: httpx2.Response) -> str:
+    """The service's own error sentence, never the conversation."""
+    try:
+        data = response.json()
+    except ValueError:
+        return " ".join(response.text.split())[:300]
+    if not isinstance(data, dict):
+        return ""
+    error = data.get("error")
+    if isinstance(error, dict):
+        error = error.get("message") or error.get("code")
+    message = error or data.get("message") or data.get("Message") or data.get("detail") or ""
+    return " ".join(str(message).split())[:300]
+
+
 def build_chat_client(settings: Mapping[str, Any]) -> ChatClient:
-    provider = str(settings.get("AI_PROVIDER") or "gemini").strip().lower()
+    provider = str(settings.get("AI_PROVIDER") or "bedrock").strip().lower()
     timeout = float(settings.get("CHAT_TIMEOUT_SECONDS") or DEFAULT_TIMEOUT_SECONDS)
+    if provider == "bedrock":
+        return GatewayChatClient(
+            base_url=str(settings.get("AI_GATEWAY_URL") or os.getenv("AI_GATEWAY_URL", "")).strip(),
+            api_key=str(settings.get("AI_GATEWAY_API_KEY") or os.getenv("AI_GATEWAY_API_KEY", "")).strip(),
+            model=str(settings.get("AI_GATEWAY_MODEL") or os.getenv("AI_GATEWAY_MODEL", "")).strip(),
+            timeout_seconds=timeout,
+            auth_header=str(settings.get("AI_GATEWAY_AUTH_HEADER") or "Authorization").strip(),
+            region=str(settings.get("AI_GATEWAY_REGION") or os.getenv("AI_GATEWAY_REGION", "") or "us-east-1").strip(),
+        )
     if provider == "gemini":
         return GeminiChatClient(
             api_key=settings.get("GEMINI_API_KEY") or os.getenv("GEMINI_API_KEY", ""),
@@ -217,7 +358,7 @@ def build_chat_client(settings: Mapping[str, Any]) -> ChatClient:
             model=settings.get("AI_MODEL") or DEFAULT_CLAUDE_MODEL,
             timeout_seconds=timeout,
         )
-    raise ChatConfigError(f"Unknown AI_PROVIDER '{provider}' in .env. Use gemini or claude.")
+    raise ChatConfigError(f"Unknown AI_PROVIDER '{provider}' in .env. Use bedrock, gemini or claude.")
 
 
 def chat_client_for_app(app: Flask) -> ChatClient:
